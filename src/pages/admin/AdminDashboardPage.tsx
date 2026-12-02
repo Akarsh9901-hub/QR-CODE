@@ -1,0 +1,958 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { format, isToday } from 'date-fns'
+import toast from 'react-hot-toast'
+import {
+  BarChart3,
+  Bell,
+  Calendar,
+  ChefHat,
+  ClipboardList,
+  Clock,
+  Edit3,
+  ExternalLink,
+  IndianRupee,
+  LayoutDashboard,
+  LogOut,
+  Menu as MenuIcon,
+  Printer,
+  QrCode,
+  Receipt,
+  RefreshCw,
+  Search,
+  Settings,
+  ShoppingBag,
+  Utensils,
+  X,
+} from 'lucide-react'
+import { restaurantConfig } from '../../config/restaurant'
+import { formatPaise } from '../../lib/money'
+import { isSupabaseConfigured } from '../../lib/supabase'
+import type { UpdateMenuItemInput } from '../../services/menuService'
+import { useMenuStore } from '../../store/menuStore'
+import { useOrderStore } from '../../store/orderStore'
+import type { MenuItem } from '../../types'
+import type { DemoSession, Order, OrderStatus } from '../../types/ordering'
+import FoodVisual from '../../components/FoodVisual'
+import StatusBadge from '../../components/shared/StatusBadge'
+import OrderReviewDrawer from '../../components/admin/OrderReviewDrawer'
+import PrintableBillModal from '../../components/admin/PrintableBillModal'
+import MenuEditModal from '../../components/admin/MenuEditModal'
+import TransactionStatsChart from '../../components/admin/TransactionStatsChart'
+import QrManagementSection from '../../components/admin/QrManagementSection'
+
+type Section = 'overview' | 'orders' | 'menu' | 'tables' | 'billing' | 'reports' | 'settings'
+
+type Props = {
+  session: DemoSession
+  onSignOut: () => void
+}
+
+const MENU_NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'orders', label: 'Orders', icon: ClipboardList },
+  { id: 'menu', label: 'Menu Management', icon: Utensils },
+  { id: 'tables', label: 'QR Code Management', icon: QrCode },
+]
+
+const ACCOUNT_NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof Receipt }> = [
+  { id: 'billing', label: 'Billing', icon: Receipt },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'settings', label: 'Settings', icon: Settings },
+]
+
+const STATUS_FILTERS: Array<{ id: OrderStatus | 'all'; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'pending_approval', label: 'Pending Approval' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'preparing', label: 'Preparing' },
+  { id: 'ready', label: 'Ready' },
+  { id: 'served', label: 'Served' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' },
+]
+
+export default function AdminDashboardPage({ session, onSignOut }: Props) {
+  const [section, setSection] = useState<Section>('overview')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [globalSearch, setGlobalSearch] = useState('')
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+  const [billOrder, setBillOrder] = useState<Order | null>(null)
+  const [editingDish, setEditingDish] = useState<MenuItem | null>(null)
+  const [menuSearch, setMenuSearch] = useState('')
+  const [menuCategoryFilter, setMenuCategoryFilter] = useState('all')
+  const [menuAvailabilityFilter, setMenuAvailabilityFilter] = useState<
+    'all' | 'available' | 'unavailable'
+  >('all')
+
+  const {
+    orders,
+    refreshOrders,
+    editPendingOrder,
+    transitionOrderStatus,
+    resetAllDemoOrders,
+  } = useOrderStore()
+
+  const {
+    categories,
+    items: menuItems,
+    toggleAvailability,
+    updateItem,
+  } = useMenuStore()
+
+  const selectedOrder = useMemo(
+    () => orders.find(order => order.id === selectedOrderId) || null,
+    [orders, selectedOrderId]
+  )
+
+  const stats = useMemo(() => {
+    const todayOrders = orders.filter(order => isToday(new Date(order.createdAt)))
+    const validSalesOrders = todayOrders.filter(
+      o => !['pending_approval', 'rejected', 'cancelled'].includes(o.status)
+    )
+    const pendingOrders = orders.filter(o => o.status === 'pending_approval')
+    const pendingValuePaise = pendingOrders.reduce((sum, o) => sum + o.bill.totalPaise, 0)
+    const todaySalesPaise = validSalesOrders.reduce((sum, o) => sum + o.bill.totalPaise, 0)
+    const avgOrderPaise =
+      validSalesOrders.length > 0 ? Math.round(todaySalesPaise / validSalesOrders.length) : 0
+
+    return {
+      todaySalesPaise,
+      validSalesCount: validSalesOrders.length,
+      pendingValuePaise,
+      totalOrders: orders.length,
+      pendingApprovals: pendingOrders.length,
+      approvedOrders: orders.filter(o => o.status === 'approved').length,
+      preparingOrders: orders.filter(o => o.status === 'preparing').length,
+      completedOrders: orders.filter(o => o.status === 'completed' || o.status === 'served').length,
+      avgOrderPaise,
+    }
+  }, [orders])
+
+  const countsByStatus = useMemo(() => {
+    const counts: Record<string, number> = { all: orders.length }
+    for (const order of orders) {
+      counts[order.status] = (counts[order.status] || 0) + 1
+    }
+    return counts
+  }, [orders])
+
+  const pendingQueueOrders = useMemo(
+    () => orders.filter(o => o.status === 'pending_approval'),
+    [orders]
+  )
+
+  const menuPerformanceRows = useMemo(() => {
+    const qtyByItemId = new Map<string, number>()
+    for (const order of orders) {
+      if (['rejected', 'cancelled'].includes(order.status)) continue
+      for (const line of order.items) {
+        qtyByItemId.set(line.menuItemId, (qtyByItemId.get(line.menuItemId) || 0) + line.quantity)
+      }
+    }
+
+    const sorted = [...menuItems].sort((a, b) => {
+      const qa = qtyByItemId.get(a.id) || 0
+      const qb = qtyByItemId.get(b.id) || 0
+      if (qb !== qa) return qb - qa
+      return (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
+    })
+
+    const top = sorted.slice(0, 5)
+    const maxQty = Math.max(1, ...top.map(item => qtyByItemId.get(item.id) || 0))
+
+    return top.map(item => {
+      const orderedQty = qtyByItemId.get(item.id) || 0
+      const isAvail = item.isAvailable !== false && item.available !== false
+      const barPct = orderedQty > 0 ? Math.round((orderedQty / maxQty) * 100) : isAvail ? 100 : 18
+      return {
+        item,
+        orderedQty,
+        isAvail,
+        barPct,
+      }
+    })
+  }, [menuItems, orders])
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return orders.filter(order => {
+      if (statusFilter !== 'all' && order.status !== statusFilter) return false
+      if (!q) return true
+      const itemsText = order.items.map(i => i.name.toLowerCase()).join(' ')
+      return (
+        order.orderReference.toLowerCase().includes(q) ||
+        (order.tableNumber || '').toLowerCase().includes(q) ||
+        (order.customerName || '').toLowerCase().includes(q) ||
+        itemsText.includes(q)
+      )
+    })
+  }, [orders, statusFilter, searchQuery])
+
+  const filteredMenuItems = useMemo(() => {
+    const q = menuSearch.trim().toLowerCase()
+    return menuItems.filter(item => {
+      if (menuCategoryFilter !== 'all' && item.category !== menuCategoryFilter) return false
+      const isAvail = item.isAvailable !== false && item.available !== false
+      if (menuAvailabilityFilter === 'available' && !isAvail) return false
+      if (menuAvailabilityFilter === 'unavailable' && isAvail) return false
+      if (!q) return true
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q)
+      )
+    })
+  }, [menuItems, menuSearch, menuCategoryFilter, menuAvailabilityFilter])
+
+  const handleGlobalSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = globalSearch.trim()
+    if (!q) return
+    if (q.toUpperCase().startsWith('DHR') || q.toLowerCase().includes('table')) {
+      setSearchQuery(q)
+      setStatusFilter('all')
+      setSection('orders')
+    } else {
+      setMenuSearch(q)
+      setSection('menu')
+    }
+  }
+
+  const handleSaveEdits = (
+    orderId: string,
+    items: Array<{ menuItemId: string; quantity: number; instructions?: string }>,
+    discountPaise: number
+  ) => {
+    try {
+      editPendingOrder(orderId, items, discountPaise)
+      toast.success('Order updated')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to update order')
+    }
+  }
+
+  const handleApprove = (orderId: string) => {
+    try {
+      transitionOrderStatus(
+        orderId,
+        'approved',
+        session.displayName,
+        'Approved by owner; routed to kitchen.'
+      )
+      toast.success('Order approved & sent to Kitchen Display!')
+      setSelectedOrderId(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to approve order')
+    }
+  }
+
+  const handleReject = (orderId: string, reason: string) => {
+    try {
+      transitionOrderStatus(orderId, 'rejected', session.displayName, reason)
+      toast.success('Order rejected')
+      setSelectedOrderId(null)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to reject order')
+    }
+  }
+
+  const handleToggleAvailability = (itemId: string, current: boolean) => {
+    try {
+      toggleAvailability(itemId, !current)
+      toast.success(`Dish marked ${!current ? 'AVAILABLE' : 'UNAVAILABLE'}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to update availability')
+    }
+  }
+
+  const handleSaveMenuItem = (itemId: string, updates: UpdateMenuItemInput) => {
+    try {
+      const updated = updateItem(itemId, updates)
+      setEditingDish(null)
+      toast.success(`Saved changes to ${updated.name}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to save dish')
+    }
+  }
+
+  const formatItemsSummary = (order: Order) =>
+    order.items.map(i => `${i.quantity}× ${i.name}`).join(', ')
+
+  const activeSectionTitle =
+    [...MENU_NAV_ITEMS, ...ACCOUNT_NAV_ITEMS].find(i => i.id === section)?.label || 'Overview'
+
+  return (
+    <div className="admin-layout">
+      <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="admin-sidebar-head">
+          <div className="admin-brand">
+            <span className="brand-mark">D</span>
+            <div>
+              <strong>{restaurantConfig.shortName}</strong>
+              <small>OWNER PORTAL</small>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="icon-button mobile-only"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <nav className="admin-nav" aria-label="Owner dashboard sections">
+          <span className="sidebar-group-label">MENU</span>
+          {MENU_NAV_ITEMS.map(item => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={section === item.id ? 'admin-nav-item active' : 'admin-nav-item'}
+                onClick={() => {
+                  setSection(item.id)
+                  setSidebarOpen(false)
+                }}
+              >
+                <Icon size={17} aria-hidden="true" />
+                <span>{item.label}</span>
+                {item.id === 'orders' && stats.pendingApprovals > 0 && (
+                  <b className="nav-badge">{stats.pendingApprovals}</b>
+                )}
+              </button>
+            )
+          })}
+
+          <span className="sidebar-group-label">OPERATIONS</span>
+          {ACCOUNT_NAV_ITEMS.map(item => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={section === item.id ? 'admin-nav-item active' : 'admin-nav-item'}
+                onClick={() => {
+                  setSection(item.id)
+                  setSidebarOpen(false)
+                }}
+              >
+                <Icon size={17} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="admin-sidebar-footer">
+          <Link to="/kitchen" className="admin-side-link">
+            <ChefHat size={15} /> Kitchen Display <ExternalLink size={12} />
+          </Link>
+          <Link to="/?table=01" className="admin-side-link">
+            <QrCode size={15} /> Customer Menu <ExternalLink size={12} />
+          </Link>
+          <button type="button" className="admin-signout-btn" onClick={onSignOut}>
+            <LogOut size={15} /> Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <div className="admin-topbar-left">
+            <button
+              type="button"
+              className="icon-button mobile-only"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open sidebar"
+            >
+              <MenuIcon size={18} />
+            </button>
+            <div className="topbar-title-group">
+              <h1>{activeSectionTitle}</h1>
+              <span className="owner-role-tag">OWNER · DEMO</span>
+            </div>
+
+            <form className="topbar-global-search" onSubmit={handleGlobalSearchSubmit}>
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                value={globalSearch}
+                onChange={e => setGlobalSearch(e.target.value)}
+                placeholder="Search dish, order ref, table..."
+                aria-label="Global search"
+              />
+            </form>
+          </div>
+
+          <div className="admin-topbar-right">
+            <div className="topbar-date-chip">
+              <Calendar size={14} aria-hidden="true" />
+              <span>{format(new Date(), 'EEE, dd MMM yyyy')}</span>
+            </div>
+
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={() => {
+                setStatusFilter('pending_approval')
+                setSection('orders')
+              }}
+              aria-label={`Pending approvals: ${stats.pendingApprovals}`}
+              title="View pending approvals"
+            >
+              <Bell size={16} />
+              {stats.pendingApprovals > 0 && <b>{stats.pendingApprovals}</b>}
+            </button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={() => {
+                refreshOrders()
+                toast.success('Orders refreshed')
+              }}
+              aria-label="Refresh dashboard"
+              title="Refresh"
+            >
+              <RefreshCw size={15} />
+            </button>
+
+            <div className="topbar-owner-chip" title="Local demo session">
+              <span>{session.displayName.slice(0, 1).toUpperCase()}</span>
+              <small>{session.displayName}</small>
+            </div>
+          </div>
+        </header>
+
+        <div className="admin-content">
+          {section === 'overview' && (
+            <>
+              {/* Row 1: 3-Column Hero Summary Cards (1 Forest Green + 2 White) */}
+              <div className="restoo-hero-cards">
+                <section className="hero-stat-card hero-stat-card--green">
+                  <div className="hero-stat-top">
+                    <span className="stat-icon-box stat-icon-box--light">
+                      <IndianRupee size={18} />
+                    </span>
+                    <span className="stat-tag">Local Demo</span>
+                  </div>
+                  <span className="hero-stat-label">Today&apos;s Sales</span>
+                  <strong className="hero-stat-value">{formatPaise(stats.todaySalesPaise)}</strong>
+                  <small className="hero-stat-sub">
+                    {stats.validSalesCount} approved &amp; active orders today
+                  </small>
+                </section>
+
+                <section className="hero-stat-card">
+                  <div className="hero-stat-top">
+                    <span className="stat-icon-box">
+                      <Clock size={18} />
+                    </span>
+                    <button
+                      type="button"
+                      className="stat-link-btn"
+                      onClick={() => {
+                        setStatusFilter('pending_approval')
+                        setSection('orders')
+                      }}
+                    >
+                      Review →
+                    </button>
+                  </div>
+                  <span className="hero-stat-label">Pending Approvals</span>
+                  <strong className="hero-stat-value">{stats.pendingApprovals}</strong>
+                  <small className="hero-stat-sub">
+                    {formatPaise(stats.pendingValuePaise)} awaiting owner approval
+                  </small>
+                </section>
+
+                <section className="hero-stat-card">
+                  <div className="hero-stat-top">
+                    <span className="stat-icon-box">
+                      <ShoppingBag size={18} />
+                    </span>
+                    <span className="stat-tag muted">AOV {formatPaise(stats.avgOrderPaise)}</span>
+                  </div>
+                  <span className="hero-stat-label">Total Orders</span>
+                  <strong className="hero-stat-value">{stats.totalOrders}</strong>
+                  <small className="hero-stat-sub">
+                    {stats.approvedOrders} approved · {stats.preparingOrders} preparing ·{' '}
+                    {stats.completedOrders} done
+                  </small>
+                </section>
+              </div>
+
+              {/* Row 2: 2-Column Split (Transaction Stats + Menu Performance) */}
+              <div className="restoo-analytics-split">
+                <TransactionStatsChart
+                  orders={orders}
+                  onShowAll={() => setSection('orders')}
+                />
+
+                <section className="admin-panel menu-perf-panel" aria-label="Menu performance">
+                  <div className="panel-header">
+                    <div>
+                      <h2>Menu Performance</h2>
+                      <span className="panel-note">
+                        {orders.length > 0
+                          ? 'Top ordered dishes in local session'
+                          : 'Signature catalog readiness'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      onClick={() => setSection('menu')}
+                    >
+                      Show All
+                    </button>
+                  </div>
+
+                  <div className="menu-perf-list">
+                    {menuPerformanceRows.map(({ item, orderedQty, isAvail, barPct }) => (
+                      <div key={item.id} className="menu-perf-row">
+                        <div className="menu-perf-thumb">
+                          <FoodVisual item={item} size="thumb" />
+                        </div>
+                        <div className="menu-perf-info">
+                          <div className="menu-perf-title-line">
+                            <strong>{item.name}</strong>
+                            <span>
+                              {orderedQty > 0
+                                ? `${orderedQty} ordered`
+                                : isAvail
+                                  ? 'Available'
+                                  : 'Unavailable'}
+                            </span>
+                          </div>
+                          <div className="menu-perf-bar-track">
+                            <div
+                              className={`menu-perf-bar-fill ${!isAvail ? 'is-unavail' : ''}`}
+                              style={{ width: `${barPct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <strong className="menu-perf-price">₹{item.price}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+
+              {/* Row 3: Pending Approval Queue Table */}
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2>Pending Approval Queue ({pendingQueueOrders.length})</h2>
+                    <span className="panel-note">
+                      Orders must be approved here before reaching the Kitchen Display.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setSection('orders')}
+                  >
+                    View all orders ({stats.totalOrders})
+                  </button>
+                </div>
+
+                {pendingQueueOrders.length === 0 ? (
+                  <p className="panel-empty">
+                    No orders waiting for approval. Customer orders from{' '}
+                    <Link to="/?table=01">Table 01</Link> appear here first before reaching the
+                    kitchen.
+                  </p>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Order Ref</th>
+                          <th>Table</th>
+                          <th>Ordered Items</th>
+                          <th>Total</th>
+                          <th>Time</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendingQueueOrders.map(order => (
+                          <tr key={order.id}>
+                            <td className="order-ref-cell">{order.orderReference}</td>
+                            <td>{order.tableNumber ? `Table ${order.tableNumber}` : 'Walk-in'}</td>
+                            <td className="order-items-cell">{formatItemsSummary(order)}</td>
+                            <td className="order-total-cell">{formatPaise(order.bill.totalPaise)}</td>
+                            <td>{format(new Date(order.createdAt), 'h:mm a')}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-primary btn-sm"
+                                onClick={() => setSelectedOrderId(order.id)}
+                              >
+                                Review &amp; Approve
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {section === 'orders' && (
+            <div className="admin-panel">
+              <div className="panel-toolbar">
+                <input
+                  type="search"
+                  className="admin-search"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search order ref, table, dish, guest..."
+                  aria-label="Search orders"
+                />
+              </div>
+
+              <div className="admin-filter-pills" role="tablist" aria-label="Filter orders by status">
+                {STATUS_FILTERS.map(filter => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={statusFilter === filter.id}
+                    className={
+                      statusFilter === filter.id
+                        ? 'admin-filter-pill active'
+                        : 'admin-filter-pill'
+                    }
+                    onClick={() => setStatusFilter(filter.id)}
+                  >
+                    <span>{filter.label}</span>
+                    <b>{countsByStatus[filter.id] || 0}</b>
+                  </button>
+                ))}
+              </div>
+
+              {filteredOrders.length === 0 ? (
+                <p className="panel-empty">No matching orders found.</p>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Order Ref</th>
+                        <th>Table</th>
+                        <th>Items</th>
+                        <th>Status</th>
+                        <th>Total</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredOrders.map(order => (
+                        <tr
+                          key={order.id}
+                          onClick={() => setSelectedOrderId(order.id)}
+                          className="clickable-row"
+                        >
+                          <td className="order-ref-cell">{order.orderReference}</td>
+                          <td>{order.tableNumber ? `Table ${order.tableNumber}` : 'Walk-in'}</td>
+                          <td className="order-items-cell">{formatItemsSummary(order)}</td>
+                          <td>
+                            <StatusBadge status={order.status} />
+                          </td>
+                          <td className="order-total-cell">{formatPaise(order.bill.totalPaise)}</td>
+                          <td>{format(new Date(order.createdAt), 'dd MMM, h:mm a')}</td>
+                          <td className="table-actions" onClick={e => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => setSelectedOrderId(order.id)}
+                            >
+                              Details
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => setBillOrder(order)}
+                              aria-label={`Print bill for ${order.orderReference}`}
+                            >
+                              <Printer size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === 'menu' && (
+            <div className="admin-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>
+                    Menu Management ({filteredMenuItems.length} of {menuItems.length} dishes)
+                  </h2>
+                  <span className="panel-note">
+                    Edits &amp; availability sync locally across same-origin tabs (not across devices).
+                  </span>
+                </div>
+              </div>
+
+              <div className="panel-toolbar">
+                <input
+                  type="search"
+                  className="admin-search"
+                  value={menuSearch}
+                  onChange={e => setMenuSearch(e.target.value)}
+                  placeholder="Search dish name, category, description..."
+                  aria-label="Search menu dishes"
+                />
+                <select
+                  className="admin-select"
+                  value={menuCategoryFilter}
+                  onChange={e => setMenuCategoryFilter(e.target.value)}
+                  aria-label="Filter menu by category"
+                >
+                  {categories.map(cat => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="admin-filter-pills" role="tablist" aria-label="Filter by availability">
+                {(['all', 'available', 'unavailable'] as const).map(filter => (
+                  <button
+                    key={filter}
+                    type="button"
+                    role="tab"
+                    aria-selected={menuAvailabilityFilter === filter}
+                    className={
+                      menuAvailabilityFilter === filter
+                        ? 'admin-filter-pill active'
+                        : 'admin-filter-pill'
+                    }
+                    onClick={() => setMenuAvailabilityFilter(filter)}
+                  >
+                    <span>
+                      {filter === 'all'
+                        ? 'All Dishes'
+                        : filter === 'available'
+                          ? 'Available'
+                          : 'Unavailable'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Dish</th>
+                      <th>Category</th>
+                      <th>Price</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredMenuItems.map(item => {
+                      const isAvail = item.isAvailable !== false && item.available !== false
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <span className="order-ref-cell">{item.name}</span>
+                            {item.featured && <span className="mini-tag">Signature</span>}
+                            {item.needsPriceReview && (
+                              <span className="mini-tag warn">Verify Price</span>
+                            )}
+                          </td>
+                          <td>
+                            {categories.find(c => c.id === item.category)?.name || item.category}
+                          </td>
+                          <td className="order-total-cell">₹{item.price}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className={`avail-toggle-btn ${isAvail ? 'is-avail' : 'is-unavail'}`}
+                              onClick={() => handleToggleAvailability(item.id, isAvail)}
+                            >
+                              {isAvail ? 'AVAILABLE' : 'UNAVAILABLE'}
+                            </button>
+                          </td>
+                          <td className="table-actions">
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => setEditingDish(item)}
+                            >
+                              <Edit3 size={13} /> Edit
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {section === 'tables' && <QrManagementSection orders={orders} />}
+
+          {section === 'billing' && (
+            <div className="admin-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Billing &amp; Printable Receipts</h2>
+                  <span className="panel-note">
+                    Online payments are not connected in demo mode.
+                  </span>
+                </div>
+              </div>
+              {orders.length === 0 ? (
+                <p className="panel-empty">No orders yet.</p>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Order Ref</th>
+                        <th>Table</th>
+                        <th>Status</th>
+                        <th>Subtotal</th>
+                        <th>Discount</th>
+                        <th>Total</th>
+                        <th>Bill</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {orders.map(order => (
+                        <tr key={order.id}>
+                          <td className="order-ref-cell">{order.orderReference}</td>
+                          <td>{order.tableNumber ? `Table ${order.tableNumber}` : 'Walk-in'}</td>
+                          <td>
+                            <StatusBadge status={order.status} />
+                          </td>
+                          <td>{formatPaise(order.bill.subtotalPaise)}</td>
+                          <td>{formatPaise(order.bill.discountPaise)}</td>
+                          <td className="order-total-cell">{formatPaise(order.bill.totalPaise)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => setBillOrder(order)}
+                            >
+                              <Printer size={13} /> Print
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === 'reports' && (
+            <div className="admin-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Local Session Summary</h2>
+                  <span className="panel-note">
+                    Calculated strictly from actual localStorage orders
+                  </span>
+                </div>
+              </div>
+              <div className="kpi-grid">
+                <div className="kpi-card">
+                  <span>Approved + Active Revenue</span>
+                  <strong>{formatPaise(stats.todaySalesPaise)}</strong>
+                </div>
+                <div className="kpi-card">
+                  <span>Rejected Orders</span>
+                  <strong>{orders.filter(o => o.status === 'rejected').length}</strong>
+                </div>
+                <div className="kpi-card">
+                  <span>Cancelled Orders</span>
+                  <strong>{orders.filter(o => o.status === 'cancelled').length}</strong>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'settings' && (
+            <div className="admin-panel">
+              <h2>Restaurant &amp; System Settings</h2>
+              <div className="settings-list">
+                <div>
+                  <strong>Restaurant:</strong> {restaurantConfig.name}
+                </div>
+                <div>
+                  <strong>Address:</strong> {restaurantConfig.address}
+                </div>
+                <div>
+                  <strong>Persistence Mode:</strong>{' '}
+                  {isSupabaseConfigured
+                    ? 'Supabase configured in .env.local (local demo repository active until backend switch)'
+                    : 'Local browser localStorage only (single-origin, not shared across devices)'}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-danger-outline"
+                onClick={() => {
+                  resetAllDemoOrders()
+                  toast.success('Local demo orders cleared')
+                }}
+              >
+                <RefreshCw size={14} /> Reset Local Demo Orders
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <OrderReviewDrawer
+        order={selectedOrder}
+        onClose={() => setSelectedOrderId(null)}
+        onSaveEdits={handleSaveEdits}
+        onApprove={handleApprove}
+        onReject={handleReject}
+        onMarkServed={id => {
+          transitionOrderStatus(id, 'served', session.displayName, 'Marked served by owner.')
+          toast.success('Order marked served')
+        }}
+        onMarkCompleted={id => {
+          transitionOrderStatus(id, 'completed', session.displayName, 'Order completed.')
+          toast.success('Order completed')
+        }}
+        onOpenBill={order => setBillOrder(order)}
+      />
+
+      <PrintableBillModal order={billOrder} onClose={() => setBillOrder(null)} />
+      <MenuEditModal
+        item={editingDish}
+        categories={categories}
+        onClose={() => setEditingDish(null)}
+        onSave={handleSaveMenuItem}
+      />
+    </div>
+  )
+}

@@ -1,0 +1,74 @@
+export type OrderStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'preparing'
+  | 'ready'
+  | 'served'
+  | 'completed'
+  | 'rejected'
+  | 'cancelled'
+
+export type OrderStatusHistoryEntry = {
+  id: string
+  fromStatus: OrderStatus | null
+  toStatus: OrderStatus
+  changedAt: string
+  changedBy: string
+  note?: string
+}
+
+export type OrderLineItem = {
+  id: string
+  menuItemId: string
+  name: string
+  unitPricePaise: number
+  quantity: number
+  lineTotalPaise: number
+  instructions?: string
+  isVeg: boolean
+}
+
+export type OrderBillSummary = {
+  subtotalPaise: number
+  discountPaise: number
+  taxPaise: number
+  totalPaise: number
+  gstRateBps: number
+}
+
+export type Order = {
+  id: string
+  orderReference: string
+  restaurantId: string
+  tableId?: string | null
+  tableNumber: string | null
+  customerName?: string
+  orderNotes?: string
+  status: OrderStatus
+  items: OrderLineItem[]
+  bill: OrderBillSummary
+  rejectionReason?: string
+  statusHistory: OrderStatusHistoryEntry[]
+  createdAt: string
+  updatedAt: string
+  isDemoSeed?: boolean
+}
+
+export type RestaurantTable = {
+  id: string
+  code: string
+  label: string
+  capacity: number
+  active: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type DemoRole = 'owner' | 'kitchen'
+
+export type DemoSession = {
+  role: DemoRole
+  displayName: string
+  signedInAt: string
+  isDemoOnly: true
+}

@@ -1,0 +1,109 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
+import { useDemoAuth } from './hooks/useDemoAuth'
+import { ORDER_SYNC_CHANNEL, useOrderStore } from './store/orderStore'
+import { MENU_SYNC_CHANNEL, useMenuStore } from './store/menuStore'
+import { TABLE_SYNC_CHANNEL, useTableStore } from './store/tableStore'
+import CustomerMenuPage from './pages/customer/CustomerMenuPage'
+import AdminLoginPage from './pages/admin/AdminLoginPage'
+import AdminDashboardPage from './pages/admin/AdminDashboardPage'
+import KitchenDisplayPage from './pages/kitchen/KitchenDisplayPage'
+
+function AdminRoute() {
+  const { session, signInDemo, signOutDemo } = useDemoAuth()
+  if (!session) {
+    return <AdminLoginPage onLogin={signInDemo} />
+  }
+  return <AdminDashboardPage session={session} onSignOut={signOutDemo} />
+}
+
+export default function App() {
+  const refreshOrders = useOrderStore(state => state.refreshOrders)
+  const refreshMenu = useMenuStore(state => state.refreshMenu)
+  const refreshTables = useTableStore(state => state.refreshTables)
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'dhrutis_orders_v1' || event.key === null) {
+        refreshOrders()
+      }
+      if (
+        event.key === 'dhrutis_menu_overrides_v1' ||
+        event.key === 'dhrutis_menu_availability_v1' ||
+        event.key === null
+      ) {
+        refreshMenu()
+      }
+      if (
+        event.key === 'dhrutis_tables_v1' ||
+        event.key === 'dhrutis_qr_config_v1' ||
+        event.key === null
+      ) {
+        refreshTables()
+      }
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        refreshOrders()
+        refreshMenu()
+        refreshTables()
+      }
+    }
+
+    let orderChannel: BroadcastChannel | null = null
+    let menuChannel: BroadcastChannel | null = null
+    let tableChannel: BroadcastChannel | null = null
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        orderChannel = new BroadcastChannel(ORDER_SYNC_CHANNEL)
+        orderChannel.onmessage = () => refreshOrders()
+        menuChannel = new BroadcastChannel(MENU_SYNC_CHANNEL)
+        menuChannel.onmessage = () => refreshMenu()
+        tableChannel = new BroadcastChannel(TABLE_SYNC_CHANNEL)
+        tableChannel.onmessage = () => refreshTables()
+      }
+    } catch {
+      orderChannel = null
+      menuChannel = null
+      tableChannel = null
+    }
+
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('focus', handleVisibilityOrFocus)
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
+      orderChannel?.close()
+      menuChannel?.close()
+      tableChannel?.close()
+    }
+  }, [refreshOrders, refreshMenu, refreshTables])
+
+  return (
+    <BrowserRouter>
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: '#173c2b',
+            color: '#fffefa',
+            fontSize: '13px',
+          },
+        }}
+      />
+      <Routes>
+        <Route path="/" element={<CustomerMenuPage />} />
+        <Route path="/admin" element={<AdminRoute />} />
+        <Route path="/kitchen" element={<KitchenDisplayPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
