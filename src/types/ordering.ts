@@ -49,7 +49,7 @@ export type GuestCheckIn = {
   tableNumber: string
   name: string
   phone: string
-  location: GuestLocation
+  location?: GuestLocation
   checkedInAt: string
 }
 

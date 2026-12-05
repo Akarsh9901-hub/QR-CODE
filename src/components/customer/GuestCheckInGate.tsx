@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { CheckCircle2, LocateFixed, MapPin, Phone, ShieldCheck, User } from 'lucide-react'
+import { MapPin, Phone, ShieldCheck, User } from 'lucide-react'
 import { restaurantConfig } from '../../config/restaurant'
-import { requestGuestLocation } from '../../lib/location'
-import type { GuestCheckIn, GuestLocation } from '../../types/ordering'
+import type { GuestCheckIn } from '../../types/ordering'
 
 type Props = {
   tableId: string
@@ -24,27 +23,7 @@ function normalizePhone(raw: string): string {
 export default function GuestCheckInGate({ tableId, tableNumber, onComplete }: Props) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [location, setLocation] = useState<GuestLocation | null>(null)
-  const [locating, setLocating] = useState(false)
-  const [locationError, setLocationError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
-
-  const handleVerifyLocation = async () => {
-    setLocating(true)
-    setLocationError(null)
-    setFormError(null)
-    try {
-      const coords = await requestGuestLocation()
-      setLocation(coords)
-    } catch (error) {
-      setLocation(null)
-      setLocationError(
-        error instanceof Error ? error.message : 'Unable to verify your location.'
-      )
-    } finally {
-      setLocating(false)
-    }
-  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -62,17 +41,11 @@ export default function GuestCheckInGate({ tableId, tableNumber, onComplete }: P
       return
     }
 
-    if (!location) {
-      setFormError('Please turn on your location and verify it before opening the menu.')
-      return
-    }
-
     onComplete({
       tableId,
       tableNumber,
       name: trimmedName,
       phone: normalizedPhone,
-      location,
       checkedInAt: new Date().toISOString(),
     })
   }
@@ -90,8 +63,8 @@ export default function GuestCheckInGate({ tableId, tableNumber, onComplete }: P
           </div>
           <h1>Welcome to {restaurantConfig.name}</h1>
           <p>
-            Please enter your details and turn on your location to unlock the menu for Table{' '}
-            {tableNumber}. Your WhatsApp number is used to send your bill when your meal is served.
+            Please enter your name and WhatsApp number to unlock the menu for Table {tableNumber}.
+            Your WhatsApp number is used to send your bill when your meal is served.
           </p>
         </div>
 
@@ -127,44 +100,6 @@ export default function GuestCheckInGate({ tableId, tableNumber, onComplete }: P
             />
           </label>
 
-          <div className="checkin-location-box">
-            <div className="checkin-location-top">
-              <div>
-                <strong>
-                  <LocateFixed size={14} aria-hidden="true" /> Location Verification
-                </strong>
-                <small>
-                  {location
-                    ? `Verified (${location.accuracyMeters ? `±${location.accuracyMeters}m` : 'GPS active'})`
-                    : 'Required to confirm you are dining at the restaurant'}
-                </small>
-              </div>
-              <button
-                type="button"
-                className={`checkin-loc-btn ${location ? 'is-verified' : ''}`}
-                onClick={handleVerifyLocation}
-                disabled={locating}
-              >
-                {locating ? (
-                  'Verifying...'
-                ) : location ? (
-                  <>
-                    <CheckCircle2 size={15} aria-hidden="true" /> Verified
-                  </>
-                ) : (
-                  <>
-                    <LocateFixed size={15} aria-hidden="true" /> Turn On Location
-                  </>
-                )}
-              </button>
-            </div>
-            {locationError && (
-              <p className="checkin-error" role="alert">
-                {locationError}
-              </p>
-            )}
-          </div>
-
           {formError && (
             <p className="checkin-error" role="alert">
               {formError}
@@ -173,7 +108,7 @@ export default function GuestCheckInGate({ tableId, tableNumber, onComplete }: P
 
           <button type="submit" className="checkin-submit-btn">
             <ShieldCheck size={17} aria-hidden="true" />
-            <span>Verify &amp; Open Menu</span>
+            <span>Open Menu</span>
           </button>
         </form>
       </div>

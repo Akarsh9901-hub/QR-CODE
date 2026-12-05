@@ -18,10 +18,7 @@ function loadCheckIn(tableNumber: string | null): GuestCheckIn | null {
     if (
       !parsed ||
       typeof parsed.name !== 'string' ||
-      typeof parsed.phone !== 'string' ||
-      !parsed.location ||
-      typeof parsed.location.lat !== 'number' ||
-      typeof parsed.location.lng !== 'number'
+      typeof parsed.phone !== 'string'
     ) {
       return null
     }
