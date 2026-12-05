@@ -5074,3 +5074,29 @@ a:focus-visible {
     justify-content: center;
   }
 }
+
+
+/* Public Shareable Invoice Page */
+.invoice-public-shell {
+  min-height: 100vh;
+  background: #10100e;
+  padding: 28px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.invoice-public-actions {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.invoice-public-card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+}

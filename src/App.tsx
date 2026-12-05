@@ -11,6 +11,7 @@ import { MENU_SYNC_CHANNEL, useMenuStore } from './store/menuStore'
 import { TABLE_SYNC_CHANNEL, useTableStore } from './store/tableStore'
 import { SETTINGS_SYNC_CHANNEL, useSettingsStore } from './store/settingsStore'
 import CustomerMenuPage from './pages/customer/CustomerMenuPage'
+import InvoicePage from './pages/customer/InvoicePage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import KitchenDisplayPage from './pages/kitchen/KitchenDisplayPage'
@@ -145,6 +146,7 @@ export default function App() {
       />
       <Routes>
         <Route path="/" element={<CustomerMenuPage />} />
+        <Route path="/bill/:orderId" element={<InvoicePage />} />
         <Route path="/admin" element={<AdminRoute />} />
         <Route path="/kitchen" element={<KitchenDisplayPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

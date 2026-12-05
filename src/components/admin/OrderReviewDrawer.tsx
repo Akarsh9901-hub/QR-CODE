@@ -334,11 +334,18 @@ export default function OrderReviewDrawer({
             {order.customerPhone && onSendWhatsAppBill && (
               <a
                 href={`https://wa.me/91${order.customerPhone}?text=${encodeURIComponent(
-                  `Hello ${order.customerName || 'Guest'}, here is your bill from ${restaurantConfig.name} (Table ${order.tableNumber || '-'}, Order ${order.orderReference}):\n\n` +
+                  `*${restaurantConfig.name} — Tax Invoice*\n` +
+                    `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
+                    `Guest: ${order.customerName || 'Guest'}\n` +
+                    `------------------------------\n` +
                     order.items
-                      .map(i => `• ${i.quantity} × ${i.name} = ${formatPaise(i.lineTotalPaise)}`)
+                      .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
                       .join('\n') +
-                    `\n\nTotal: ${formatPaise(order.bill.totalPaise)}\nUPI ID: ${settings.upiId}\n\nThank you for dining with us!`
+                    `\n------------------------------\n` +
+                    `*Total Payable: ${formatPaise(order.bill.totalPaise)}*\n` +
+                    `UPI ID: ${settings.upiId}\n\n` +
+                    `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}\n\n` +
+                    `Thank you for dining with us!`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

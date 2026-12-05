@@ -1,0 +1,146 @@
+import { format } from 'date-fns'
+import { ExternalLink, Printer } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { useParams } from 'react-router-dom'
+import { restaurantConfig } from '../../config/restaurant'
+import { formatPaise } from '../../lib/money'
+import { buildUpiPaymentUri } from '../../services/settingsService'
+import { useOrderStore } from '../../store/orderStore'
+import { useSettingsStore } from '../../store/settingsStore'
+
+export default function InvoicePage() {
+  const { orderId } = useParams<{ orderId: string }>()
+  const orders = useOrderStore(state => state.orders)
+  const settings = useSettingsStore(state => state.settings)
+
+  const order = orders.find(o => o.id === orderId || o.orderReference === orderId) || null
+
+  if (!order) {
+    return (
+      <div className="invoice-public-shell">
+        <div className="printable-receipt" style={{ maxWidth: '420px', margin: '0 auto', textAlign: 'center' }}>
+          <h2>{restaurantConfig.name}</h2>
+          <p style={{ marginTop: '12px', color: '#5c5346' }}>
+            Invoice not found or still syncing. Please wait a moment and refresh.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  const upiUri = buildUpiPaymentUri({
+    upiId: settings.upiId,
+    payeeName: settings.upiPayeeName,
+    amountPaise: order.bill.totalPaise,
+    note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
+  })
+
+  return (
+    <div className="invoice-public-shell">
+      <div className="invoice-public-actions no-print">
+        <button type="button" className="btn-primary" onClick={() => window.print()}>
+          <Printer size={15} /> Print / Save PDF
+        </button>
+      </div>
+
+      <div className="printable-receipt invoice-public-card">
+        <header className="receipt-header">
+          <h2>{restaurantConfig.name}</h2>
+          <p>{restaurantConfig.address}</p>
+          <p>Tel: {restaurantConfig.phones.join(' · ')}</p>
+        </header>
+
+        <div className="receipt-meta">
+          <div>
+            <span>Order Ref:</span>
+            <strong>{order.orderReference}</strong>
+          </div>
+          <div>
+            <span>Table:</span>
+            <strong>{order.tableNumber ? `Table ${order.tableNumber}` : 'Dine-in / Takeaway'}</strong>
+          </div>
+          <div>
+            <span>Date:</span>
+            <span>{format(new Date(order.createdAt), 'dd MMM yyyy, h:mm a')}</span>
+          </div>
+          {order.customerName && (
+            <div>
+              <span>Guest:</span>
+              <span>{order.customerName}</span>
+            </div>
+          )}
+        </div>
+
+        <table className="receipt-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Rate</th>
+              <th>Amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.items.map(item => (
+              <tr key={item.id}>
+                <td>{item.name}</td>
+                <td>{item.quantity}</td>
+                <td>{formatPaise(item.unitPricePaise)}</td>
+                <td>{formatPaise(item.lineTotalPaise)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="receipt-totals">
+          <div>
+            <span>Subtotal</span>
+            <span>{formatPaise(order.bill.subtotalPaise)}</span>
+          </div>
+          {order.bill.discountPaise > 0 && (
+            <div>
+              <span>Discount</span>
+              <span>−{formatPaise(order.bill.discountPaise)}</span>
+            </div>
+          )}
+          <div>
+            <span>GST / Taxes</span>
+            <span>{order.bill.taxPaise > 0 ? formatPaise(order.bill.taxPaise) : '₹0 (Demo)'}</span>
+          </div>
+          <div className="receipt-grand-total">
+            <strong>Total Payable</strong>
+            <strong>{formatPaise(order.bill.totalPaise)}</strong>
+          </div>
+        </div>
+
+        <div
+          style={{
+            margin: '14px 0 8px',
+            paddingTop: '12px',
+            borderTop: '1px dashed #c8bfa8',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <QRCodeSVG value={upiUri} size={140} level="M" />
+          <small style={{ fontSize: '12px', color: '#444' }}>
+            Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
+          </small>
+          <a
+            href={upiUri}
+            className="btn-primary no-print"
+            style={{ textDecoration: 'none', marginTop: '4px' }}
+          >
+            Pay via UPI App <ExternalLink size={14} />
+          </a>
+        </div>
+
+        <p className="receipt-footer">
+          Thank you for dining with {restaurantConfig.name}!
+        </p>
+      </div>
+    </div>
+  )
+}
