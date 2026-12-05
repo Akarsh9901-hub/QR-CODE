@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Phone, MapPin, MessageCircle } from 'lucide-react'
 import { restaurantConfig } from '../config/restaurant'
 
@@ -38,6 +39,14 @@ export default function Footer() {
       <small>
         © {new Date().getFullYear()} {restaurantConfig.name}. All rights reserved.
       </small>
+      <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'center', gap: '16px', fontSize: '12px', opacity: 0.75 }}>
+        <Link to="/admin" style={{ color: 'var(--gold)', textDecoration: 'none' }}>
+          Owner Portal
+        </Link>
+        <Link to="/kitchen" style={{ color: 'var(--gold)', textDecoration: 'none' }}>
+          Kitchen Display
+        </Link>
+      </div>
     </footer>
   )
 }
