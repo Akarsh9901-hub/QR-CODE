@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS public.dhrutis_sync_state (
 
 ALTER TABLE public.dhrutis_sync_state ENABLE ROW LEVEL SECURITY;
 
+GRANT SELECT, INSERT, UPDATE ON public.dhrutis_sync_state TO anon, authenticated;
+
 DROP POLICY IF EXISTS "Allow public read sync state" ON public.dhrutis_sync_state;
 CREATE POLICY "Allow public read sync state"
 ON public.dhrutis_sync_state
