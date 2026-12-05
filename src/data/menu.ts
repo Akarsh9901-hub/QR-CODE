@@ -58,7 +58,6 @@ export const menuItems: MenuItem[] = [
   { id: 'ghee-masala-dosa', name: 'Ghee Masala Dosa', category: 'dosa', price: 60, isVeg: true, needsPriceReview: true },
   { id: 'ghee-pudi-masala-dosa', name: 'Ghee Pudi Masala Dosa', category: 'dosa', price: 80, isVeg: true },
   { id: 'ragi-plain-dosa', name: 'Ragi Plain Dosa', category: 'dosa', price: 90, isVeg: true },
-  { id: 'ragi-masala-dosa-2', name: 'Ragi Masala Dosa', category: 'dosa', price: 80, isVeg: true, needsPriceReview: true },
   { id: 'ghee-ragi-masala-dosa', name: 'Ghee Ragi Masala Dosa', category: 'dosa', price: 90, isVeg: true },
   { id: 'ghee-onion-dosa', name: 'Ghee Onion Dosa', category: 'dosa', price: 90, isVeg: true },
 
@@ -155,7 +154,6 @@ export const menuItems: MenuItem[] = [
   { id: 'jeera-rice', name: 'Jeera Rice', category: 'rice', price: 110, isVeg: true },
   { id: 'masala-rice', name: 'Masala Rice', category: 'rice', price: 110, isVeg: true },
   { id: 'ghee-rice', name: 'Ghee Rice', category: 'rice', price: 120, isVeg: true },
-  { id: 'dal-khichdi-rice', name: 'Dal Khichdi', category: 'rice', price: 130, isVeg: true },
   { id: 'curd-rice', name: 'Curd Rice', category: 'rice', price: 100, isVeg: true },
   { id: 'veg-fried-rice', name: 'Veg Fried Rice', category: 'rice', price: 120, isVeg: true },
   { id: 'gobi-fried-rice', name: 'Gobi Fried Rice', category: 'rice', price: 130, isVeg: true },

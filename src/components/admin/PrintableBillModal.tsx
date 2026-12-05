@@ -1,7 +1,10 @@
 import { format } from 'date-fns'
 import { Printer, X } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { restaurantConfig } from '../../config/restaurant'
 import { formatPaise } from '../../lib/money'
+import { buildUpiPaymentUri } from '../../services/settingsService'
+import { useSettingsStore } from '../../store/settingsStore'
 import type { Order } from '../../types/ordering'
 
 type Props = {
@@ -10,7 +13,15 @@ type Props = {
 }
 
 export default function PrintableBillModal({ order, onClose }: Props) {
+  const settings = useSettingsStore(state => state.settings)
   if (!order) return null
+
+  const upiUri = buildUpiPaymentUri({
+    upiId: settings.upiId,
+    payeeName: settings.upiPayeeName,
+    amountPaise: order.bill.totalPaise,
+    note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
+  })
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
@@ -98,6 +109,23 @@ export default function PrintableBillModal({ order, onClose }: Props) {
               <strong>Total Payable</strong>
               <strong>{formatPaise(order.bill.totalPaise)}</strong>
             </div>
+          </div>
+
+          <div
+            style={{
+              margin: '14px 0 8px',
+              paddingTop: '12px',
+              borderTop: '1px dashed #c8bfa8',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <QRCodeSVG value={upiUri} size={110} level="M" />
+            <small style={{ fontSize: '11px', color: '#444' }}>
+              Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
+            </small>
           </div>
 
           <p className="receipt-footer">

@@ -45,4 +45,7 @@ export type RestaurantConfig = {
   currencySymbol: string
   gstEnabled: boolean
   gstRatePercent?: number
+  upiId?: string
+  upiPayeeName?: string
+  googleReviewUrl?: string
 }

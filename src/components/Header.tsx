@@ -82,7 +82,7 @@ export default function Header({
               </button>
               <div className={`table-pill ${tableNumber ? 'is-table' : ''}`}>
                 <MapPin size={14} aria-hidden="true" />
-                <span>{tableNumber ? `Dining at Table ${tableNumber}` : 'Dine-in & takeaway'}</span>
+                <span>{tableNumber ? `Dining at Table ${tableNumber}` : 'Table QR Required'}</span>
               </div>
             </div>
           </div>

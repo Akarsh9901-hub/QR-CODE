@@ -5,6 +5,7 @@ import { useDemoAuth } from './hooks/useDemoAuth'
 import { ORDER_SYNC_CHANNEL, useOrderStore } from './store/orderStore'
 import { MENU_SYNC_CHANNEL, useMenuStore } from './store/menuStore'
 import { TABLE_SYNC_CHANNEL, useTableStore } from './store/tableStore'
+import { SETTINGS_SYNC_CHANNEL, useSettingsStore } from './store/settingsStore'
 import CustomerMenuPage from './pages/customer/CustomerMenuPage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage'
@@ -22,6 +23,7 @@ export default function App() {
   const refreshOrders = useOrderStore(state => state.refreshOrders)
   const refreshMenu = useMenuStore(state => state.refreshMenu)
   const refreshTables = useTableStore(state => state.refreshTables)
+  const refreshSettings = useSettingsStore(state => state.refreshSettings)
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -42,6 +44,9 @@ export default function App() {
       ) {
         refreshTables()
       }
+      if (event.key === 'dhrutis_restaurant_settings_v1' || event.key === null) {
+        refreshSettings()
+      }
     }
 
     const handleVisibilityOrFocus = () => {
@@ -49,12 +54,14 @@ export default function App() {
         refreshOrders()
         refreshMenu()
         refreshTables()
+        refreshSettings()
       }
     }
 
     let orderChannel: BroadcastChannel | null = null
     let menuChannel: BroadcastChannel | null = null
     let tableChannel: BroadcastChannel | null = null
+    let settingsChannel: BroadcastChannel | null = null
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         orderChannel = new BroadcastChannel(ORDER_SYNC_CHANNEL)
@@ -63,11 +70,14 @@ export default function App() {
         menuChannel.onmessage = () => refreshMenu()
         tableChannel = new BroadcastChannel(TABLE_SYNC_CHANNEL)
         tableChannel.onmessage = () => refreshTables()
+        settingsChannel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL)
+        settingsChannel.onmessage = () => refreshSettings()
       }
     } catch {
       orderChannel = null
       menuChannel = null
       tableChannel = null
+      settingsChannel = null
     }
 
     window.addEventListener('storage', handleStorage)
@@ -81,8 +91,9 @@ export default function App() {
       orderChannel?.close()
       menuChannel?.close()
       tableChannel?.close()
+      settingsChannel?.close()
     }
-  }, [refreshOrders, refreshMenu, refreshTables])
+  }, [refreshOrders, refreshMenu, refreshTables, refreshSettings])
 
   return (
     <BrowserRouter>

@@ -7,7 +7,6 @@ This report documents items and categories in `src/data/menu.ts` that require ma
 | Item ID | Name | Category | Transcribed Price | Reason for Review |
 | :--- | :--- | :--- | :--- | :--- |
 | `ghee-masala-dosa` | Ghee Masala Dosa | `dosa` | ₹60 | Listed lower than `Plain Dosa` (₹50) / `Masala Dosa` (₹70) / `Ghee Plain Dosa` (₹110); verify against printed menu. |
-| `ragi-masala-dosa-2` | Ragi Masala Dosa | `dosa` | ₹80 | Duplicate entry of `ragi-masala-dosa` (also ₹80) in `src/data/menu.ts`. |
 
 ## 2. Categories Without Items
 

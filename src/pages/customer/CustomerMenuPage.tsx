@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowUp, Clock3, MessageCircle, Phone, Sparkles, Star } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { restaurantConfig } from '../../config/restaurant'
@@ -13,6 +12,8 @@ import {
   useCartStore,
 } from '../../store/cartStore'
 import { useOrderStore } from '../../store/orderStore'
+import { useGuestCheckInStore } from '../../store/guestCheckInStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import { useTableParam } from '../../hooks/useTableParam'
 import type { MenuItem } from '../../types'
 import Header from '../../components/Header'
@@ -22,6 +23,8 @@ import Footer from '../../components/Footer'
 import CartDrawer from '../../components/customer/CartDrawer'
 import OrderTrackerBanner from '../../components/customer/OrderTrackerBanner'
 import DishDetailModal from '../../components/customer/DishDetailModal'
+import GuestCheckInGate from '../../components/customer/GuestCheckInGate'
+import OrderPreparingScreen from '../../components/customer/OrderPreparingScreen'
 
 const CATEGORY_VARIANT: Record<string, MenuCardVariant> = {
   beverages: 'editorial-horizontal',
@@ -51,6 +54,7 @@ export default function CustomerMenuPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const [selectedDishId, setSelectedDishId] = useState<string | null>(null)
   const [showBackToTop, setShowBackToTop] = useState(false)
+  const [showPreparingScreen, setShowPreparingScreen] = useState(true)
 
   const categories = useMenuStore(state => state.categories)
   const menuItems = useMenuStore(state => state.items)
@@ -58,7 +62,7 @@ export default function CustomerMenuPage() {
 
   const tableValidation = useMemo(() => {
     if (!tableNumber) {
-      return { status: 'walkin' as const, table: null, displayCode: null }
+      return { status: 'missing' as const, table: null, displayCode: null }
     }
     const rawUpper = tableNumber.trim().toUpperCase()
     const padded = /^\d$/.test(rawUpper) ? `0${rawUpper}` : rawUpper
@@ -74,8 +78,18 @@ export default function CustomerMenuPage() {
     return { status: 'valid' as const, table: matched, displayCode: matched.code }
   }, [tableNumber, tables])
 
-  const effectiveTableNumber =
-    tableValidation.status === 'valid' ? tableValidation.displayCode : null
+  const isTableValid = tableValidation.status === 'valid'
+  const effectiveTableId = isTableValid ? tableValidation.table.id : null
+  const effectiveTableNumber = isTableValid ? tableValidation.displayCode : null
+
+  const tableBlockedMessage =
+    tableValidation.status === 'missing'
+      ? 'Invalid entry: Please scan the QR code at your table to order.'
+      : tableValidation.status === 'invalid'
+        ? `Invalid table: Table "${tableValidation.displayCode}" is not recognized.`
+        : tableValidation.status === 'inactive'
+          ? `Table unavailable: Table ${tableValidation.displayCode} is currently inactive.`
+          : null
 
   const selectedDish = useMemo(
     () => menuItems.find(item => item.id === selectedDishId) || null,
@@ -103,11 +117,21 @@ export default function CustomerMenuPage() {
     activeCustomerOrderId,
     setActiveCustomerOrderId,
     submitCustomerOrder,
+    submitCustomerPayment,
   } = useOrderStore()
+
+  const {
+    checkIn: guestCheckIn,
+    initForTable: initCheckInForTable,
+    completeCheckIn,
+  } = useGuestCheckInStore()
+
+  const settings = useSettingsStore(state => state.settings)
 
   useEffect(() => {
     initForTable(effectiveTableNumber)
-  }, [effectiveTableNumber, initForTable])
+    initCheckInForTable(effectiveTableNumber)
+  }, [effectiveTableNumber, initForTable, initCheckInForTable])
 
   useEffect(() => {
     const onScroll = () => {
@@ -120,10 +144,15 @@ export default function CustomerMenuPage() {
   const cartCount = selectCartCount(lines)
   const subtotalPaise = selectCartSubtotalPaise(lines)
 
-  const activeOrder = useMemo(
-    () => orders.find(order => order.id === activeCustomerOrderId) || null,
-    [orders, activeCustomerOrderId]
-  )
+  const activeOrder = useMemo(() => {
+    if (!isTableValid || !activeCustomerOrderId) return null
+    const found = orders.find(order => order.id === activeCustomerOrderId)
+    if (!found) return null
+    if (found.tableId !== effectiveTableId && found.tableNumber !== effectiveTableNumber) {
+      return null
+    }
+    return found
+  }, [orders, activeCustomerOrderId, isTableValid, effectiveTableId, effectiveTableNumber])
 
   const countsByCategory = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -148,7 +177,42 @@ export default function CustomerMenuPage() {
 
       const desc = getItemDescription(item).toLowerCase()
       const catName = categoryNameById.get(item.category) || ''
-      return (
+      if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
+    return (
+      <div className="app-shell">
+        <GuestCheckInGate
+          tableId={effectiveTableId}
+          tableNumber={effectiveTableNumber}
+          onComplete={checkIn => {
+            completeCheckIn(checkIn)
+            toast.success(`Welcome, ${checkIn.name}! Table ${checkIn.tableNumber} unlocked.`)
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (
+    isTableValid &&
+    guestCheckIn &&
+    activeOrder &&
+    showPreparingScreen
+  ) {
+    return (
+      <div className="app-shell">
+        <OrderPreparingScreen
+          order={activeOrder}
+          onBrowseMenu={() => setShowPreparingScreen(false)}
+          onSubmitPayment={orderId => {
+            submitCustomerPayment(orderId)
+            toast.success('Payment submitted! Waiting for owner verification.')
+          }}
+        />
+      </div>
+    )
+  }
+
+  return (
         item.name.toLowerCase().includes(query) ||
         desc.includes(query) ||
         catName.includes(query)
@@ -181,6 +245,10 @@ export default function CustomerMenuPage() {
     lines.find(line => line.item.id === id)?.quantity || 0
 
   const handleSafeAdd = (item: MenuItem) => {
+    if (!isTableValid) {
+      toast.error(tableBlockedMessage || 'Please scan a valid table QR code.')
+      return
+    }
     try {
       addItem(item)
     } catch (error) {
@@ -189,6 +257,10 @@ export default function CustomerMenuPage() {
   }
 
   const handleAddWithDetails = (item: MenuItem, qty: number, instructions?: string) => {
+    if (!isTableValid) {
+      toast.error(tableBlockedMessage || 'Please scan a valid table QR code.')
+      return
+    }
     try {
       for (let i = 0; i < qty; i += 1) {
         addItem(item)
@@ -203,31 +275,71 @@ export default function CustomerMenuPage() {
   }
 
   const handleSubmitOrder = (customerName?: string, orderNotes?: string) => {
-    if (tableValidation.status === 'invalid' || tableValidation.status === 'inactive') {
-      toast.error('Please scan an active table QR code or contact staff to place an order.')
+    if (!isTableValid || !effectiveTableId || !effectiveTableNumber) {
+      toast.error(
+        tableBlockedMessage || 'Please scan an active table QR code or contact staff to place an order.'
+      )
       return
     }
     try {
       const created = submitCustomerOrder({
-        tableId: tableValidation.table?.id ?? null,
+        tableId: effectiveTableId,
         tableNumber: effectiveTableNumber,
         lines,
-        customerName,
+        customerName: customerName?.trim() || guestCheckIn?.name,
+        customerPhone: guestCheckIn?.phone,
+        guestLocation: guestCheckIn?.location,
         orderNotes,
       })
       clearCart()
       setCartOpen(false)
+      setShowPreparingScreen(true)
       toast.success(`Order ${created.orderReference} sent for approval!`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to place order')
     }
   }
 
-  const whatsappUrl = restaurantConfig.whatsappNumber
-    ? `https://wa.me/${restaurantConfig.whatsappNumber}?text=${encodeURIComponent(
+  const whatsappUrl = settings.whatsappNumber
+    ? `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(
         `Hello ${restaurantConfig.name}${tableNumber ? ` (Table ${tableNumber})` : ''}, I would like to enquire about the menu.`
       )}`
     : null
+
+  if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
+    return (
+      <div className="app-shell">
+        <GuestCheckInGate
+          tableId={effectiveTableId}
+          tableNumber={effectiveTableNumber}
+          onComplete={checkIn => {
+            completeCheckIn(checkIn)
+            toast.success(`Welcome, ${checkIn.name}! Table ${checkIn.tableNumber} unlocked.`)
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (
+    isTableValid &&
+    guestCheckIn &&
+    activeOrder &&
+    showPreparingScreen
+  ) {
+    return (
+      <div className="app-shell">
+        <OrderPreparingScreen
+          order={activeOrder}
+          onBrowseMenu={() => setShowPreparingScreen(false)}
+          onSubmitPayment={orderId => {
+            submitCustomerPayment(orderId)
+            toast.success('Payment submitted! Waiting for owner verification.')
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -239,18 +351,22 @@ export default function CustomerMenuPage() {
         onSearchChange={setSearch}
       />
 
-      {(tableValidation.status === 'invalid' || tableValidation.status === 'inactive') && (
+      {tableValidation.status !== 'valid' && (
         <div className="tracker-band">
           <div className="table-error-banner" role="alert">
             <AlertTriangle size={18} aria-hidden="true" />
             <div className="table-error-body">
               <strong>
-                {tableValidation.status === 'inactive'
-                  ? `Table ${tableValidation.displayCode} is currently inactive`
-                  : `Table "${tableValidation.displayCode}" is not recognized`}
+                {tableValidation.status === 'missing'
+                  ? 'Invalid entry — Table QR code required'
+                  : tableValidation.status === 'inactive'
+                    ? `Table unavailable — Table ${tableValidation.displayCode} is currently inactive`
+                    : `Invalid table — Table "${tableValidation.displayCode}" is not recognized`}
               </strong>
               <p>
-                Please scan an active QR code at your table or contact our staff for assistance.
+                {tableValidation.status === 'missing'
+                  ? 'Please scan the QR code placed on your table to unlock ordering.'
+                  : 'Please scan an active QR code at your table or contact our staff for assistance.'}
               </p>
               <div className="table-error-actions">
                 {restaurantConfig.phones[0] && (
@@ -274,6 +390,7 @@ export default function CustomerMenuPage() {
           <OrderTrackerBanner
             order={activeOrder}
             onDismiss={() => setActiveCustomerOrderId(null)}
+            onOpenFocusScreen={() => setShowPreparingScreen(true)}
           />
         </div>
       )}
@@ -357,7 +474,42 @@ export default function CustomerMenuPage() {
           discoveryCategories.map(({ category, items }, index) => {
             const isSelectiveIvory = index % 4 === 2
             const variant = CATEGORY_VARIANT[category.id] || 'photographic'
-            return (
+            if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
+    return (
+      <div className="app-shell">
+        <GuestCheckInGate
+          tableId={effectiveTableId}
+          tableNumber={effectiveTableNumber}
+          onComplete={checkIn => {
+            completeCheckIn(checkIn)
+            toast.success(`Welcome, ${checkIn.name}! Table ${checkIn.tableNumber} unlocked.`)
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (
+    isTableValid &&
+    guestCheckIn &&
+    activeOrder &&
+    showPreparingScreen
+  ) {
+    return (
+      <div className="app-shell">
+        <OrderPreparingScreen
+          order={activeOrder}
+          onBrowseMenu={() => setShowPreparingScreen(false)}
+          onSubmitPayment={orderId => {
+            submitCustomerPayment(orderId)
+            toast.success('Payment submitted! Waiting for owner verification.')
+          }}
+        />
+      </div>
+    )
+  }
+
+  return (
               <section
                 key={category.id}
                 className={
@@ -476,12 +628,6 @@ export default function CustomerMenuPage() {
 
       <Footer />
 
-      <div className="staff-portal-links">
-        <Link to="/admin">Owner Dashboard (Demo)</Link>
-        <span>·</span>
-        <Link to="/kitchen">Kitchen Display</Link>
-      </div>
-
       <div className="floating-utilities">
         {whatsappUrl && (
           <a
@@ -525,6 +671,7 @@ export default function CustomerMenuPage() {
       <DishDetailModal
         item={selectedDish}
         currentQuantity={selectedDish ? quantityFor(selectedDish.id) : 0}
+        tableNumber={effectiveTableNumber}
         onClose={() => setSelectedDishId(null)}
         onAddWithDetails={handleAddWithDetails}
       />
@@ -534,6 +681,8 @@ export default function CustomerMenuPage() {
         lines={lines}
         latestMenuItems={menuItems}
         tableNumber={effectiveTableNumber}
+        guestName={guestCheckIn?.name ?? null}
+        guestPhone={guestCheckIn?.phone ?? null}
         subtotalPaise={subtotalPaise}
         onClose={() => setCartOpen(false)}
         onIncrement={id => {

@@ -9,6 +9,7 @@ import FoodVisual from '../FoodVisual'
 type Props = {
   item: MenuItem | null
   currentQuantity: number
+  tableNumber?: string | null
   onClose: () => void
   onAddWithDetails: (item: MenuItem, quantity: number, instructions?: string) => void
 }
@@ -16,6 +17,7 @@ type Props = {
 export default function DishDetailModal({
   item,
   currentQuantity,
+  tableNumber,
   onClose,
   onAddWithDetails,
 }: Props) {
@@ -111,6 +113,12 @@ export default function DishDetailModal({
             </div>
 
             <p className="dish-detail-desc">{description}</p>
+
+            {tableNumber && (
+              <p className="dish-detail-table" style={{ fontSize: '12px', color: 'var(--gold)', margin: '0 0 10px', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                Dining at Table {tableNumber}
+              </p>
+            )}
 
             {item.needsPriceReview && (
               <div className="dish-price-review-note">

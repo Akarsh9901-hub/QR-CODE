@@ -3,80 +3,78 @@ import type { MenuItem } from '../types'
 /**
  * Hero photograph: Golden South Indian Masala Dosa & Filter Coffee
  */
-export const HERO_FOOD_IMAGE =
-  'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=1200&q=85'
+export const HERO_FOOD_IMAGE = '/images/dosa/masala-dosa.jpg'
 
 /**
  * Individual stock food photography mapped per dish id.
  * Each dish maps to a relevant food photograph with category-specific fallback.
  */
 const ITEM_IMAGES: Record<string, string> = {
-  // Hot Beverages
-  tea: 'https://images.unsplash.com/photo-1561336313-0bd5e0b27ec8?auto=format&fit=crop&w=640&q=80',
-  'special-tea': 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=640&q=80',
-  'filter-coffee': 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=640&q=80',
+  // Hot Beverages (verified authentic Indian tea & filter coffee)
+  tea: 'https://commons.wikimedia.org/wiki/Special:FilePath/Masala_tea.jpg?width=640',
+  'special-tea': 'https://commons.wikimedia.org/wiki/Special:FilePath/Masala_Chai.JPG?width=640',
+  'filter-coffee': 'https://commons.wikimedia.org/wiki/Special:FilePath/South_Indian_Filter_Coffee.jpg?width=640',
   boost: 'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=640&q=80',
   'lemon-tea': 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=640&q=80',
   'green-tea': 'https://images.unsplash.com/photo-1627435601361-ec25f5b1d0e5?auto=format&fit=crop&w=640&q=80',
-  'badam-milk': 'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=640&q=80',
+  'badam-milk': 'https://commons.wikimedia.org/wiki/Special:FilePath/Badam_milk.jpg?width=640',
 
   // Breakfast
-  'idli-3': 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=640&q=80',
-  'idli-vada': 'https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=640&q=80',
-  'vada-2': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80',
-  'button-idli': 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=640&q=80&sat=10',
-  'ghee-pudi-button-idli': 'https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=640&q=80&sat=15',
-  'thatte-idli': 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=640&q=80&con=10',
-  'ghee-pudi-thatte-idli': 'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?auto=format&fit=crop&w=640&q=80',
-  'khara-bath': 'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?auto=format&fit=crop&w=640&q=80&sat=12',
-  'kesari-bath': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80&sat=15',
-  'ghee-pudi-khara-bath': 'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?auto=format&fit=crop&w=640&q=80&con=8',
-  puri: 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=640&q=80',
-  'rice-bath': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80',
+  'idli-3': '/images/breakfast/idli-3.jpg',
+  'idli-vada': '/images/breakfast/idli-vada.jpg',
+  'vada-2': 'https://commons.wikimedia.org/wiki/Special:FilePath/Aesthetic_Medu_Vadai.jpg?width=640',
+  'button-idli': '/images/breakfast/button-idli.jpg',
+  'ghee-pudi-button-idli': '/images/breakfast/ghee-pudi-button-idli.jpg',
+  'thatte-idli': '/images/breakfast/thatte-idli.jpg',
+  'ghee-pudi-thatte-idli': '/images/breakfast/ghee-pudi-thatte-idli.jpg',
+  'khara-bath': '/images/breakfast/khara-bath.jpg',
+  'kesari-bath': 'https://commons.wikimedia.org/wiki/Special:FilePath/KEsari_baat.jpg?width=640',
+  'ghee-pudi-khara-bath': '/images/breakfast/khara-bath.jpg',
+  puri: '/images/breakfast/puri.jpg',
+  'rice-bath': '/images/breakfast/rice-bath.jpg',
 
-  // Dosa
+  // Dosa (mapped to respective local dosa photos)
   'plain-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80',
-  'masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80',
-  'set-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&sat=8',
-  'pudi-masala-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&sat=12',
-  'ragi-masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&con=12',
-  'onion-uttappa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&con=10',
-  'paneer-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&bri=5',
-  'garlic-roast-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&bri=6',
-  'cheese-masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&sat=16',
-  'mysore-masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&hue=5',
-  'ghee-plain-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&sat=18',
-  'ghee-masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&con=8',
-  'ghee-pudi-masala-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&con=14',
-  'ragi-plain-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&sat=-10',
-  'ragi-masala-dosa-2': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&sat=-8',
-  'ghee-ragi-masala-dosa': 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=640&q=80&bri=-5',
-  'ghee-onion-dosa': 'https://images.unsplash.com/photo-1694849789325-914b71ab4075?auto=format&fit=crop&w=640&q=80&bri=-4',
+  'masala-dosa': '/images/dosa/masala-dosa.jpg',
+  'set-dosa': '/images/dosa/set-dosa.jpg',
+  'pudi-masala-dosa': '/images/dosa/pudi-masala-dosa.jpg',
+  'ragi-masala-dosa': '/images/dosa/ragi-masala-dosa.jpg',
+  'onion-uttappa': '/images/dosa/onion-uttappa.jpg',
+  'paneer-dosa': '/images/dosa/paneer-dosa.jpg',
+  'garlic-roast-dosa': '/images/dosa/garlic-roast-dosa.jpg',
+  'cheese-masala-dosa': '/images/dosa/cheese-masala-dosa.jpg',
+  'mysore-masala-dosa': '/images/dosa/mysore-masala-dosa.jpg',
+  'ghee-plain-dosa': '/images/dosa/ghee-plain-dosa.jpg',
+  'ghee-masala-dosa': '/images/dosa/ghee-masala-dosa.jpg',
+  'ghee-pudi-masala-dosa': '/images/dosa/ghee-pudi-masala-dosa.jpg',
+  'ragi-plain-dosa': '/images/dosa/ragi-plain-dosa.jpg',
+  'ghee-ragi-masala-dosa': '/images/dosa/ghee-ragi-masala-dosa.jpg',
+  'ghee-onion-dosa': '/images/dosa/onion-uttappa.jpg',
 
-  // Chats
-  'pani-puri': 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=640&q=80',
-  'sev-puri': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80',
-  'masala-puri': 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=640&q=80',
-  'dahi-puri': 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=640&q=80&sat=10',
-  'bhel-puri': 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=640&q=80&con=8',
-  'papadi-chat': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80&con=10',
-  'samosa-chat': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80&bri=5',
-  'kachori-chat': 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=640&q=80&con=12',
+  // Chats (mapped to respective local chaat photos)
+  'pani-puri': '/images/chats/pani-puri.jpg',
+  'sev-puri': '/images/chats/sev-puri.jpg',
+  'masala-puri': '/images/chats/masala-puri.jpg',
+  'dahi-puri': '/images/chats/dahi-puri.jpg',
+  'bhel-puri': '/images/chats/bhel-puri.jpg',
+  'papadi-chat': '/images/chats/papadi-chat.jpg',
+  'samosa-chat': '/images/chats/samosa-chat.jpg',
+  'kachori-chat': '/images/chats/kachori-chat.jpg',
 
   // Soda
-  'lemon-juice': 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=640&q=80',
-  'sweet-lemon-soda': 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=640&q=80',
-  'salt-lemon-soda': 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=640&q=80&con=10',
-  'sweet-salt-lemon-soda': 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=640&q=80',
-  'masala-soda': 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=640&q=80&sat=15',
+  'lemon-juice': '/images/soda/lemon-juice.jpg',
+  'sweet-lemon-soda': '/images/soda/sweet-lemon-soda.jpg',
+  'salt-lemon-soda': '/images/soda/salt-lemon-soda.jpg',
+  'sweet-salt-lemon-soda': '/images/soda/salt-lemon-soda.jpg',
+  'masala-soda': '/images/soda/masala-soda.jpg',
 
   // Fresh Juices
-  'apple-juice': 'https://images.unsplash.com/photo-1576673442511-7e39b6545c87?auto=format&fit=crop&w=640&q=80',
-  'pineapple-juice': 'https://images.unsplash.com/photo-1589733955941-5eeaf752f6dd?auto=format&fit=crop&w=640&q=80',
-  'watermelon-juice': 'https://images.unsplash.com/photo-1563227812-0ea4c22e6cc8?auto=format&fit=crop&w=640&q=80',
-  'pomegranate-juice': 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=640&q=80',
-  'mosambi-juice': 'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?auto=format&fit=crop&w=640&q=80',
-  'papaya-juice': 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=640&q=80&hue=10',
+  'apple-juice': '/images/juices/apple-juice.jpg',
+  'pineapple-juice': '/images/juices/pineapple-juice.jpg',
+  'watermelon-juice': '/images/juices/watermelon-juice.jpg',
+  'pomegranate-juice': '/images/juices/pomegranate-juice.jpg',
+  'mosambi-juice': '/images/juices/mosambi-juice.jpg',
+  'papaya-juice': '/images/juices/papaya-juice.jpg',
 
   // Milkshakes
   'apple-shake': 'https://images.unsplash.com/photo-1577805947697-89e18249d767?auto=format&fit=crop&w=640&q=80',
@@ -88,7 +86,7 @@ const ITEM_IMAGES: Record<string, string> = {
   'kitkat-shake': 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=640&q=80&con=12',
   'chocolate-shake': 'https://images.unsplash.com/photo-1577805947697-89e18249d767?auto=format&fit=crop&w=640&q=80&con=10',
   'sweet-lassi': 'https://images.unsplash.com/photo-1626200419199-391ae4be7a41?auto=format&fit=crop&w=640&q=80',
-  'mango-lassi': 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=640&q=80&sat=20',
+  'mango-lassi': 'https://commons.wikimedia.org/wiki/Special:FilePath/Mango-Lassi.jpg?width=640',
   'dry-fruit-lassi': 'https://images.unsplash.com/photo-1626200419199-391ae4be7a41?auto=format&fit=crop&w=640&q=80&sat=12',
 
   // Ice Cream
@@ -105,9 +103,9 @@ const ITEM_IMAGES: Record<string, string> = {
   'double-scoop-mix': 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=640&q=80&sat=16',
 
   // Chinese Appetizers
-  'dragon-paneer': 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=640&q=80',
-  'paneer-chilli': 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=640&q=80&con=10',
-  'gobi-65': 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=640&q=80',
+  'dragon-paneer': 'https://commons.wikimedia.org/wiki/Special:FilePath/Chilli_Paneer.JPG?width=640',
+  'paneer-chilli': 'https://commons.wikimedia.org/wiki/Special:FilePath/Chilli_Paneer.JPG?width=640',
+  'gobi-65': 'https://commons.wikimedia.org/wiki/Special:FilePath/Gobi_Manchurian.jpg?width=640',
   'paneer-65': 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=640&q=80&sat=15',
   'paneer-manchurian': 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=640&q=80&bri=-4',
   'baby-corn-manchurian': 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=640&q=80&sat=12',
@@ -128,38 +126,37 @@ const ITEM_IMAGES: Record<string, string> = {
   // Papad
   'fry-papad': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80',
   'roasted-papad': 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=640&q=80&bri=4',
-  'masala-papad': 'https://images.unsplash.com/photo-1606491956689-2ea866880c84?auto=format&fit=crop&w=640&q=80',
+  'masala-papad': 'https://commons.wikimedia.org/wiki/Special:FilePath/Masala_Papad.jpg?width=640',
   'plain-curd': 'https://images.unsplash.com/photo-1626200419199-391ae4be7a41?auto=format&fit=crop&w=640&q=80',
 
   // Dal
-  'dal-fry': 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=640&q=80',
-  'dal-tadka': 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=640&q=80',
-  'dal-khichdi': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80',
-  'dal-palak': 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=640&q=80&con=10',
+  'dal-fry': 'https://commons.wikimedia.org/wiki/Special:FilePath/Dal_Tadka-Delhi.jpg?width=640',
+  'dal-tadka': 'https://commons.wikimedia.org/wiki/Special:FilePath/Dal_Tadka-Delhi.jpg?width=640',
+  'dal-khichdi': 'https://commons.wikimedia.org/wiki/Special:FilePath/Dal_Khichdi.jpg?width=640',
+  'dal-palak': 'https://commons.wikimedia.org/wiki/Special:FilePath/Dal_Palak.jpg?width=640',
 
   // Breads
   'plain-roti': 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?auto=format&fit=crop&w=640&q=80',
   'butter-roti': 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?auto=format&fit=crop&w=640&q=80&sat=12',
-  'plain-naan': 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=640&q=80',
+  'plain-naan': 'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_Naan.JPG?width=640',
   'butter-naan': 'https://images.unsplash.com/photo-1601050690117-94f5f6fa8bd7?auto=format&fit=crop&w=640&q=80&con=8',
-  'garlic-naan': 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=640&q=80&sat=14',
+  'garlic-naan': 'https://commons.wikimedia.org/wiki/Special:FilePath/Garlic_Naan.JPG?width=640',
   kulcha: 'https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=640&q=80&bri=5',
   'lachha-paratha': 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=640&q=80',
-  'aloo-paratha': 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=640&q=80&con=10',
-  'paneer-paratha': 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?auto=format&fit=crop&w=640&q=80&sat=12',
+  'aloo-paratha': 'https://commons.wikimedia.org/wiki/Special:FilePath/Aloo_Paratha_with_White_Butter.JPG?width=640',
+  'paneer-paratha': 'https://commons.wikimedia.org/wiki/Special:FilePath/Aloo_Paratha_with_White_Butter.JPG?width=640',
 
   // Biryani Bowl
-  'veg-biryani': 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=640&q=80',
+  'veg-biryani': 'https://commons.wikimedia.org/wiki/Special:FilePath/Veg_Biryani.jpg?width=640',
   'mushroom-biryani': 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=640&q=80',
-  'paneer-biryani': 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=640&q=80&sat=12',
-  'kaju-biryani': 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=640&q=80&con=10',
+  'paneer-biryani': 'https://commons.wikimedia.org/wiki/Special:FilePath/Paneer_Biriyani_02.jpg?width=640',
+  'kaju-biryani': 'https://commons.wikimedia.org/wiki/Special:FilePath/Veg_Biryani.jpg?width=640',
 
   // Rice Bowl
   'jeera-rice': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80',
   'masala-rice': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80&sat=14',
   'ghee-rice': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80&bri=5',
-  'dal-khichdi-rice': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80&con=10',
-  'curd-rice': 'https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=640&q=80&sat=-10',
+  'curd-rice': 'https://commons.wikimedia.org/wiki/Special:FilePath/Curd_Rice_01.jpg?width=640',
   'veg-fried-rice': 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=640&q=80',
   'gobi-fried-rice': 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=640&q=80&sat=12',
   'schezwan-fried-rice': 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=640&q=80&con=12',

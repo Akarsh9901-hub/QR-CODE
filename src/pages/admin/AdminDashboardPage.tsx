@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { format, isToday } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -25,7 +25,10 @@ import {
   Utensils,
   X,
 } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { restaurantConfig } from '../../config/restaurant'
+import { buildUpiPaymentUri } from '../../services/settingsService'
+import { useSettingsStore } from '../../store/settingsStore'
 import { formatPaise } from '../../lib/money'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import type { UpdateMenuItemInput } from '../../services/menuService'
@@ -92,6 +95,8 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     refreshOrders,
     editPendingOrder,
     transitionOrderStatus,
+    markBillSent,
+    verifyOrderPayment,
     resetAllDemoOrders,
   } = useOrderStore()
 
@@ -101,6 +106,17 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     toggleAvailability,
     updateItem,
   } = useMenuStore()
+
+  const { settings, saveSettings } = useSettingsStore()
+  const [upiIdInput, setUpiIdInput] = useState(settings.upiId)
+  const [upiPayeeInput, setUpiPayeeInput] = useState(settings.upiPayeeName)
+  const [whatsappInput, setWhatsappInput] = useState(settings.whatsappNumber)
+
+  useEffect(() => {
+    setUpiIdInput(settings.upiId)
+    setUpiPayeeInput(settings.upiPayeeName)
+    setWhatsappInput(settings.whatsappNumber)
+  }, [settings])
 
   const selectedOrder = useMemo(
     () => orders.find(order => order.id === selectedOrderId) || null,
@@ -908,12 +924,160 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                   <strong>Address:</strong> {restaurantConfig.address}
                 </div>
                 <div>
+                  <strong>Google Review Link (Fixed):</strong>{' '}
+                  <a
+                    href={restaurantConfig.googleReviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#173C30', textDecoration: 'underline', wordBreak: 'break-all' }}
+                  >
+                    {restaurantConfig.googleReviewUrl}
+                  </a>
+                </div>
+                <div>
                   <strong>Persistence Mode:</strong>{' '}
                   {isSupabaseConfigured
                     ? 'Supabase configured in .env.local (local demo repository active until backend switch)'
                     : 'Local browser localStorage only (single-origin, not shared across devices)'}
                 </div>
               </div>
+
+              <div
+                style={{
+                  marginTop: '20px',
+                  marginBottom: '20px',
+                  padding: '18px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(23, 60, 48, 0.18)',
+                  background: '#FAF6ED',
+                }}
+              >
+                <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: '#173C30' }}>
+                  UPI Payment &amp; WhatsApp Settings
+                </h3>
+                <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#5c5346' }}>
+                  Every customer bill automatically generates a dynamic UPI QR code using this UPI ID
+                  and that bill&apos;s exact final amount.
+                </p>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '14px',
+                    alignItems: 'start',
+                  }}
+                >
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault()
+                      try {
+                        saveSettings({
+                          upiId: upiIdInput,
+                          upiPayeeName: upiPayeeInput,
+                          whatsappNumber: whatsappInput,
+                        })
+                        toast.success('UPI & WhatsApp settings saved')
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error ? error.message : 'Unable to save settings'
+                        )
+                      }
+                    }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+                  >
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
+                      <span>Merchant UPI ID</span>
+                      <input
+                        type="text"
+                        value={upiIdInput}
+                        onChange={e => setUpiIdInput(e.target.value)}
+                        placeholder="e.g. dhrutiscafe@okicici"
+                        required
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(23, 60, 48, 0.25)',
+                          background: '#fff',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
+                      <span>Payee Display Name</span>
+                      <input
+                        type="text"
+                        value={upiPayeeInput}
+                        onChange={e => setUpiPayeeInput(e.target.value)}
+                        placeholder="Dhruti's Cafe & Fine Dine"
+                        required
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(23, 60, 48, 0.25)',
+                          background: '#fff',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </label>
+
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
+                      <span>Owner WhatsApp Number</span>
+                      <input
+                        type="tel"
+                        value={whatsappInput}
+                        onChange={e => setWhatsappInput(e.target.value)}
+                        placeholder="e.g. 918088433614"
+                        required
+                        style={{
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(23, 60, 48, 0.25)',
+                          background: '#fff',
+                          fontSize: '14px',
+                        }}
+                      />
+                    </label>
+
+                    <button type="submit" className="btn-primary" style={{ alignSelf: 'flex-start' }}>
+                      Save UPI &amp; WhatsApp Settings
+                    </button>
+                  </form>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '14px',
+                      borderRadius: '10px',
+                      background: '#fff',
+                      border: '1px solid rgba(23, 60, 48, 0.14)',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <QRCodeSVG
+                      value={buildUpiPaymentUri({
+                        upiId: upiIdInput.trim() || settings.upiId,
+                        payeeName: upiPayeeInput.trim() || settings.upiPayeeName,
+                        amountPaise: 10000,
+                        note: 'Sample Bill ₹100',
+                      })}
+                      size={128}
+                      level="M"
+                    />
+                    <strong style={{ marginTop: '8px', fontSize: '12.5px', color: '#173C30' }}>
+                      Live UPI Preview (₹100.00)
+                    </strong>
+                    <small style={{ fontSize: '11.5px', color: '#625849' }}>
+                      {upiIdInput.trim() || settings.upiId}
+                    </small>
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="button"
                 className="btn-danger-outline"
@@ -942,6 +1106,14 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
         onMarkCompleted={id => {
           transitionOrderStatus(id, 'completed', session.displayName, 'Order completed.')
           toast.success('Order completed')
+        }}
+        onSendWhatsAppBill={id => {
+          markBillSent(id, session.displayName)
+          toast.success('Bill marked as sent on WhatsApp')
+        }}
+        onVerifyPayment={id => {
+          verifyOrderPayment(id, session.displayName, 'upi')
+          toast.success('Payment verified & order completed')
         }}
         onOpenBill={order => setBillOrder(order)}
       />

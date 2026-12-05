@@ -36,6 +36,26 @@ export type OrderBillSummary = {
   gstRateBps: number
 }
 
+export type GuestLocation = {
+  lat: number
+  lng: number
+  accuracyMeters?: number
+  distanceMeters?: number
+  verifiedAt: string
+}
+
+export type GuestCheckIn = {
+  tableId: string
+  tableNumber: string
+  name: string
+  phone: string
+  location: GuestLocation
+  checkedInAt: string
+}
+
+export type PaymentStatus = 'unpaid' | 'pending_verification' | 'verified'
+export type PaymentMethod = 'upi' | 'cash' | 'card'
+
 export type Order = {
   id: string
   orderReference: string
@@ -43,8 +63,15 @@ export type Order = {
   tableId?: string | null
   tableNumber: string | null
   customerName?: string
+  customerPhone?: string
+  guestLocation?: GuestLocation
   orderNotes?: string
   status: OrderStatus
+  paymentStatus?: PaymentStatus
+  paymentMethod?: PaymentMethod
+  paymentReference?: string
+  billSentAt?: string
+  paidAt?: string
   items: OrderLineItem[]
   bill: OrderBillSummary
   rejectionReason?: string

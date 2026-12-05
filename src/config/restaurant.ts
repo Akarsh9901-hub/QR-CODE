@@ -13,4 +13,8 @@ export const restaurantConfig: RestaurantConfig = {
   prepTimeNote: 'Allow 20–25 minutes after ordering',
   currencySymbol: '₹',
   gstEnabled: false,
+  upiId: 'dhrutiscafe@upi',
+  upiPayeeName: "Dhruti's Cafe & Fine Dine",
+  googleReviewUrl:
+    'https://www.google.com/maps/search/?api=1&query=Dhruti%27s+Cafe+%26+Fine+Dine+Lingasugur',
 }

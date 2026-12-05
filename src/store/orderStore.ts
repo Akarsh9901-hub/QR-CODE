@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { orderService, type CreateOrderInput } from '../services/orderService'
-import type { Order, OrderStatus } from '../types/ordering'
+import type { Order, OrderStatus, PaymentMethod } from '../types/ordering'
 
 const ACTIVE_CUSTOMER_ORDER_KEY = 'dhrutis_active_customer_order_id_v1'
 export const ORDER_SYNC_CHANNEL = 'dhrutis_orders_sync_v1'
@@ -54,6 +54,9 @@ type OrderState = {
     actorName: string,
     note?: string
   ) => Order
+  markBillSent: (orderId: string, actorName: string) => Order
+  submitCustomerPayment: (orderId: string, paymentReference?: string) => Order
+  verifyOrderPayment: (orderId: string, actorName: string, method?: PaymentMethod) => Order
   resetAllDemoOrders: () => void
 }
 
@@ -90,6 +93,27 @@ export const useOrderStore = create<OrderState>((set) => ({
 
   transitionOrderStatus: (orderId, nextStatus, actorName, note) => {
     const updated = orderService.transitionStatus(orderId, nextStatus, actorName, note)
+    set({ orders: orderService.listOrders() })
+    broadcastOrderChange()
+    return updated
+  },
+
+  markBillSent: (orderId, actorName) => {
+    const updated = orderService.markBillSent(orderId, actorName)
+    set({ orders: orderService.listOrders() })
+    broadcastOrderChange()
+    return updated
+  },
+
+  submitCustomerPayment: (orderId, paymentReference) => {
+    const updated = orderService.submitCustomerPayment(orderId, paymentReference)
+    set({ orders: orderService.listOrders() })
+    broadcastOrderChange()
+    return updated
+  },
+
+  verifyOrderPayment: (orderId, actorName, method) => {
+    const updated = orderService.verifyOrderPayment(orderId, actorName, method)
     set({ orders: orderService.listOrders() })
     broadcastOrderChange()
     return updated

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import { Check, Minus, Plus, Printer, Trash2, X, XCircle } from 'lucide-react'
+import { Check, CheckCircle2, MessageCircle, Minus, Plus, Printer, Trash2, X, XCircle } from 'lucide-react'
+import { restaurantConfig } from '../../config/restaurant'
 import { formatPaise, inrToPaise } from '../../lib/money'
 import { billingService } from '../../services/billingService'
+import { useSettingsStore } from '../../store/settingsStore'
 import type { Order, OrderLineItem } from '../../types/ordering'
 import StatusBadge from '../shared/StatusBadge'
 
@@ -18,6 +20,8 @@ type Props = {
   onReject: (orderId: string, reason: string) => void
   onMarkServed: (orderId: string) => void
   onMarkCompleted: (orderId: string) => void
+  onSendWhatsAppBill?: (orderId: string) => void
+  onVerifyPayment?: (orderId: string) => void
   onOpenBill: (order: Order) => void
 }
 
@@ -29,12 +33,15 @@ export default function OrderReviewDrawer({
   onReject,
   onMarkServed,
   onMarkCompleted,
+  onSendWhatsAppBill,
+  onVerifyPayment,
   onOpenBill,
 }: Props) {
   const [draftItems, setDraftItems] = useState<OrderLineItem[]>([])
   const [discountInr, setDiscountInr] = useState('0')
   const [rejectReason, setRejectReason] = useState('')
   const [showRejectBox, setShowRejectBox] = useState(false)
+  const settings = useSettingsStore(state => state.settings)
 
   useEffect(() => {
     if (!order) return
@@ -139,9 +146,31 @@ export default function OrderReviewDrawer({
           <StatusBadge status={order.status} />
           <span>{order.tableNumber ? `Table ${order.tableNumber}` : 'Dine-in / Takeaway'}</span>
           <span>{format(new Date(order.createdAt), 'dd MMM, h:mm a')}</span>
+          <span
+            style={{
+              fontWeight: 700,
+              color:
+                order.paymentStatus === 'verified'
+                  ? '#1f6e43'
+                  : order.paymentStatus === 'pending_verification'
+                    ? '#966f2b'
+                    : '#625849',
+            }}
+          >
+            {order.paymentStatus === 'verified'
+              ? 'Payment Verified ✓'
+              : order.paymentStatus === 'pending_verification'
+                ? 'Payment Pending Verification'
+                : 'Unpaid'}
+          </span>
         </div>
 
-        {order.customerName && <p className="admin-meta-note">Guest: {order.customerName}</p>}
+        {(order.customerName || order.customerPhone) && (
+          <p className="admin-meta-note">
+            Guest: {order.customerName || 'Guest'}
+            {order.customerPhone ? ` · WhatsApp: ${order.customerPhone}` : ''}
+          </p>
+        )}
         {order.orderNotes && <p className="admin-meta-note">Order note: {order.orderNotes}</p>}
 
         <div className="admin-drawer-scroll">
@@ -300,11 +329,39 @@ export default function OrderReviewDrawer({
           </div>
         )}
 
-        {order.status === 'served' && (
-          <div className="admin-drawer-footer">
-            <button type="button" className="btn-primary" onClick={() => onMarkCompleted(order.id)}>
-              Mark Completed
-            </button>
+        {(order.status === 'served' || order.status === 'completed') && (
+          <div className="admin-drawer-footer" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {order.customerPhone && onSendWhatsAppBill && (
+              <a
+                href={`https://wa.me/91${order.customerPhone}?text=${encodeURIComponent(
+                  `Hello ${order.customerName || 'Guest'}, here is your bill from ${restaurantConfig.name} (Table ${order.tableNumber || '-'}, Order ${order.orderReference}):\n\n` +
+                    order.items
+                      .map(i => `• ${i.quantity} × ${i.name} = ${formatPaise(i.lineTotalPaise)}`)
+                      .join('\n') +
+                    `\n\nTotal: ${formatPaise(order.bill.totalPaise)}\nUPI ID: ${settings.upiId}\n\nThank you for dining with us!`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary"
+                onClick={() => onSendWhatsAppBill(order.id)}
+              >
+                <MessageCircle size={15} /> Send Bill on WhatsApp
+              </a>
+            )}
+            {order.paymentStatus !== 'verified' && onVerifyPayment && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => onVerifyPayment(order.id)}
+              >
+                <CheckCircle2 size={15} /> Verify Payment
+              </button>
+            )}
+            {order.status === 'served' && !onVerifyPayment && (
+              <button type="button" className="btn-primary" onClick={() => onMarkCompleted(order.id)}>
+                Mark Completed
+              </button>
+            )}
           </div>
         )}
       </aside>

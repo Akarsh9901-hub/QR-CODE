@@ -8,6 +8,7 @@ import StatusBadge from '../shared/StatusBadge'
 type Props = {
   order: Order
   onDismiss: () => void
+  onOpenFocusScreen?: () => void
 }
 
 const STATUS_MESSAGES: Record<Order['status'], string> = {
@@ -21,7 +22,7 @@ const STATUS_MESSAGES: Record<Order['status'], string> = {
   cancelled: 'This order was cancelled.',
 }
 
-export default function OrderTrackerBanner({ order, onDismiss }: Props) {
+export default function OrderTrackerBanner({ order, onDismiss, onOpenFocusScreen }: Props) {
   const [expanded, setExpanded] = useState(true)
 
   return (
@@ -43,6 +44,18 @@ export default function OrderTrackerBanner({ order, onDismiss }: Props) {
         </div>
 
         <div className="tracker-actions">
+          {onOpenFocusScreen && (
+            <button
+              type="button"
+              className="tracker-toggle"
+              onClick={onOpenFocusScreen}
+              aria-label="View full order status screen"
+              title="Full status screen"
+              style={{ width: 'auto', padding: '0 10px', fontSize: '12px', fontWeight: 600 }}
+            >
+              Status
+            </button>
+          )}
           <button
             type="button"
             className="tracker-toggle"

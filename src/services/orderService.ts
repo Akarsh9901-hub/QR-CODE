@@ -1,7 +1,7 @@
 import { restaurantConfig } from '../config/restaurant'
 import { calculateLineTotalPaise, inrToPaise } from '../lib/money'
 import type { CartLine } from '../types'
-import type { Order, OrderLineItem, OrderStatus } from '../types/ordering'
+import type { GuestLocation, Order, OrderLineItem, OrderStatus, PaymentMethod } from '../types/ordering'
 import { billingService } from './billingService'
 import { menuService } from './menuService'
 import { tableService } from './tableService'
@@ -13,6 +13,8 @@ export type CreateOrderInput = {
   tableNumber: string | null
   lines: CartLine[]
   customerName?: string
+  customerPhone?: string
+  guestLocation?: GuestLocation
   orderNotes?: string
 }
 
@@ -32,6 +34,9 @@ export interface OrderRepository {
     actorName: string,
     note?: string
   ): Order
+  markBillSent(orderId: string, actorName: string): Order
+  submitCustomerPayment(orderId: string, paymentReference?: string): Order
+  verifyOrderPayment(orderId: string, actorName: string, method?: PaymentMethod): Order
   resetDemoOrders(): Order[]
 }
 
@@ -96,17 +101,24 @@ export const orderService: OrderRepository = {
       throw new Error('Cannot submit an empty order.')
     }
 
-    let resolvedTableId = input.tableId ?? null
-    if (input.tableNumber) {
-      const tableRecord = tableService.getTableByCode(input.tableNumber)
-      if (!tableRecord) {
-        throw new Error(`Table "${input.tableNumber}" is not recognized. Please ask your server.`)
-      }
-      if (!tableRecord.active) {
-        throw new Error(`Table ${tableRecord.code} is currently inactive. Please contact staff.`)
-      }
-      resolvedTableId = tableRecord.id
+    const rawTableCode = input.tableNumber?.trim() || null
+    if (!rawTableCode) {
+      throw new Error('Invalid entry: Please scan a valid table QR code before placing an order.')
     }
+
+    const tableRecord = tableService.getTableByCode(rawTableCode)
+    if (!tableRecord) {
+      throw new Error(`Invalid table: Table "${rawTableCode}" is not recognized. Please ask your server.`)
+    }
+    if (input.tableId && input.tableId !== tableRecord.id) {
+      throw new Error('Invalid table: Table assignment mismatch. Please reload via your table QR code.')
+    }
+    if (!tableRecord.active) {
+      throw new Error(`Table unavailable: Table ${tableRecord.code} is currently inactive. Please contact staff.`)
+    }
+
+    const resolvedTableId = tableRecord.id
+    const resolvedTableNumber = tableRecord.code
 
     const latestMenuItems = menuService.getMenuItems()
     const menuMap = new Map(latestMenuItems.map(item => [item.id, item]))
@@ -153,10 +165,13 @@ export const orderService: OrderRepository = {
       orderReference: generateOrderReference(),
       restaurantId: restaurantConfig.id,
       tableId: resolvedTableId,
-      tableNumber: input.tableNumber,
+      tableNumber: resolvedTableNumber,
       customerName: input.customerName?.trim() || undefined,
+      customerPhone: input.customerPhone?.trim() || undefined,
+      guestLocation: input.guestLocation,
       orderNotes: input.orderNotes?.trim() || undefined,
       status: 'pending_approval',
+      paymentStatus: 'unpaid',
       items: orderItems,
       bill,
       statusHistory: [
@@ -165,7 +180,7 @@ export const orderService: OrderRepository = {
           fromStatus: null,
           toStatus: 'pending_approval',
           changedAt: now,
-          changedBy: input.tableNumber ? `Table ${input.tableNumber} Guest` : 'Guest',
+          changedBy: `Table ${resolvedTableNumber} Guest`,
           note: 'Order submitted by customer; awaiting owner approval.',
         },
       ],
@@ -279,6 +294,103 @@ export const orderService: OrderRepository = {
           changedAt: now,
           changedBy: actorName,
           note: note?.trim() || undefined,
+        },
+      ],
+    }
+
+    orders[index] = updatedOrder
+    saveOrdersToStorage(orders)
+    return updatedOrder
+  },
+
+  markBillSent(orderId: string, actorName: string): Order {
+    const orders = loadOrdersFromStorage()
+    const index = orders.findIndex(o => o.id === orderId)
+    if (index === -1) throw new Error('Order not found.')
+
+    const current = orders[index]
+    const now = new Date().toISOString()
+    const updatedOrder: Order = {
+      ...current,
+      billSentAt: now,
+      updatedAt: now,
+      statusHistory: [
+        ...current.statusHistory,
+        {
+          id: generateId(),
+          fromStatus: current.status,
+          toStatus: current.status,
+          changedAt: now,
+          changedBy: actorName,
+          note: current.customerPhone
+            ? `Bill & payment QR sent to WhatsApp (${current.customerPhone}).`
+            : 'Bill marked as sent to guest.',
+        },
+      ],
+    }
+
+    orders[index] = updatedOrder
+    saveOrdersToStorage(orders)
+    return updatedOrder
+  },
+
+  submitCustomerPayment(orderId: string, paymentReference?: string): Order {
+    const orders = loadOrdersFromStorage()
+    const index = orders.findIndex(o => o.id === orderId)
+    if (index === -1) throw new Error('Order not found.')
+
+    const current = orders[index]
+    const now = new Date().toISOString()
+    const updatedOrder: Order = {
+      ...current,
+      paymentStatus: 'pending_verification',
+      paymentMethod: 'upi',
+      paymentReference: paymentReference?.trim() || `UPI-${current.orderReference}`,
+      updatedAt: now,
+      statusHistory: [
+        ...current.statusHistory,
+        {
+          id: generateId(),
+          fromStatus: current.status,
+          toStatus: current.status,
+          changedAt: now,
+          changedBy: current.tableNumber ? `Table ${current.tableNumber} Guest` : 'Guest',
+          note: 'Customer marked UPI payment as completed; awaiting verification.',
+        },
+      ],
+    }
+
+    orders[index] = updatedOrder
+    saveOrdersToStorage(orders)
+    return updatedOrder
+  },
+
+  verifyOrderPayment(orderId: string, actorName: string, method: PaymentMethod = 'upi'): Order {
+    const orders = loadOrdersFromStorage()
+    const index = orders.findIndex(o => o.id === orderId)
+    if (index === -1) throw new Error('Order not found.')
+
+    const current = orders[index]
+    const now = new Date().toISOString()
+    const nextStatus: OrderStatus =
+      current.status === 'served' || current.status === 'ready' ? 'completed' : current.status
+
+    const updatedOrder: Order = {
+      ...current,
+      status: nextStatus,
+      paymentStatus: 'verified',
+      paymentMethod: method,
+      paidAt: now,
+      updatedAt: now,
+      statusHistory: [
+        ...current.statusHistory,
+        {
+          id: generateId(),
+          fromStatus: current.status,
+          toStatus: nextStatus,
+          changedAt: now,
+          changedBy: actorName,
+          note: `Payment verified (${method.toUpperCase()}).`,
         },
       ],
     }

@@ -19,6 +19,8 @@ type Props = {
   lines: CartLine[]
   latestMenuItems: MenuItem[]
   tableNumber: string | null
+  guestName?: string | null
+  guestPhone?: string | null
   subtotalPaise: number
   onClose: () => void
   onIncrement: (id: string) => void
@@ -35,6 +37,8 @@ export default function CartDrawer({
   lines,
   latestMenuItems,
   tableNumber,
+  guestName,
+  guestPhone,
   subtotalPaise,
   onClose,
   onIncrement,
@@ -45,9 +49,15 @@ export default function CartDrawer({
   onClearCart,
   onSubmitOrder,
 }: Props) {
-  const [customerName, setCustomerName] = useState('')
+  const [customerName, setCustomerName] = useState(guestName || '')
   const [orderNotes, setOrderNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (guestName && !customerName) {
+      setCustomerName(guestName)
+    }
+  }, [guestName, customerName])
 
   const latestMap = useMemo(
     () => new Map(latestMenuItems.map(item => [item.id, item])),
@@ -95,7 +105,8 @@ export default function CartDrawer({
   const totalItems = lines.reduce((sum, line) => sum + line.quantity, 0)
   const hasUnavailable = unavailableLines.length > 0
   const hasPriceChanges = priceChangedLines.length > 0
-  const checkoutBlocked = hasUnavailable || hasPriceChanges || submitting
+  const missingTable = !tableNumber
+  const checkoutBlocked = hasUnavailable || hasPriceChanges || missingTable || submitting
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -149,7 +160,9 @@ export default function CartDrawer({
         <div className="cart-table">
           <MapPin size={13} aria-hidden="true" />
           <span>
-            {tableNumber ? `Dining at Table ${tableNumber}` : 'Dine-in & takeaway'}
+            {tableNumber ? `Dining at Table ${tableNumber}` : 'Valid Table QR Required'}
+            {guestName ? ` · ${guestName}` : ''}
+            {guestPhone ? ` (${guestPhone})` : ''}
           </span>
           {totalItems > 0 && (
             <small className="cart-item-count">
@@ -333,11 +346,13 @@ export default function CartDrawer({
             >
               <span>
                 <Send size={15} aria-hidden="true" />{' '}
-                {hasUnavailable
-                  ? 'Remove unavailable items'
-                  : hasPriceChanges
-                    ? 'Confirm prices above'
-                    : 'Place Order'}
+                {missingTable
+                  ? 'Valid Table QR Required'
+                  : hasUnavailable
+                    ? 'Remove unavailable items'
+                    : hasPriceChanges
+                      ? 'Confirm prices above'
+                      : 'Place Order'}
               </span>
               <span>{formatPaise(subtotalPaise)} →</span>
             </button>

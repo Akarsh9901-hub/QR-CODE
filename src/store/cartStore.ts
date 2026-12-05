@@ -5,13 +5,16 @@ import type { CartLine, MenuItem } from '../types'
 
 const STORAGE_KEY_PREFIX = 'dhrutis_cart_v1'
 
-function getStorageKey(tableNumber: string | null): string {
-  return `${STORAGE_KEY_PREFIX}_${tableNumber || 'walkin'}`
+function getStorageKey(tableNumber: string | null): string | null {
+  if (!tableNumber) return null
+  return `${STORAGE_KEY_PREFIX}_${tableNumber}`
 }
 
 function loadCart(tableNumber: string | null): CartLine[] {
   try {
-    const raw = window.localStorage.getItem(getStorageKey(tableNumber))
+    const key = getStorageKey(tableNumber)
+    if (!key) return []
+    const raw = window.localStorage.getItem(key)
     if (!raw) return []
     const parsed = JSON.parse(raw) as Array<{
       id: string
@@ -42,13 +45,15 @@ function loadCart(tableNumber: string | null): CartLine[] {
 
 function persistCart(tableNumber: string | null, lines: CartLine[]): void {
   try {
+    const key = getStorageKey(tableNumber)
+    if (!key) return
     const serialized = lines.map(line => ({
       id: line.item.id,
       quantity: line.quantity,
       priceAtAdd: line.item.price,
       instructions: line.instructions,
     }))
-    window.localStorage.setItem(getStorageKey(tableNumber), JSON.stringify(serialized))
+    window.localStorage.setItem(key, JSON.stringify(serialized))
   } catch {
     // Ignore storage errors
   }
@@ -78,10 +83,13 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   addItem: (item: MenuItem) => {
+    const { lines, tableNumber } = get()
+    if (!tableNumber) {
+      throw new Error('Please scan an active table QR code to add items.')
+    }
     if (item.isAvailable === false || item.available === false) {
       throw new Error(`"${item.name}" is currently unavailable.`)
     }
-    const { lines, tableNumber } = get()
     const existing = lines.find(line => line.item.id === item.id)
     const nextLines = existing
       ? lines.map(line =>
