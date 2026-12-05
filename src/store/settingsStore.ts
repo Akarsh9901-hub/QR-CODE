@@ -1,9 +1,10 @@
 import { create } from 'zustand'
+import { pushCloudState } from '../lib/cloudSync'
 import { settingsService, type RestaurantPaymentSettings } from '../services/settingsService'
 
 export const SETTINGS_SYNC_CHANNEL = 'dhrutis_settings_sync_v1'
 
-function broadcastSettingsChange(): void {
+function broadcastSettingsChange(settings?: RestaurantPaymentSettings): void {
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL)
@@ -13,11 +14,15 @@ function broadcastSettingsChange(): void {
   } catch {
     // Ignore BroadcastChannel errors
   }
+  if (settings) {
+    void pushCloudState('settings', settings)
+  }
 }
 
 type SettingsState = {
   settings: RestaurantPaymentSettings
   refreshSettings: () => void
+  hydrateFromCloud: (cloudSettings: RestaurantPaymentSettings) => void
   saveSettings: (input: {
     upiId: string
     upiPayeeName: string
@@ -32,10 +37,20 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     set({ settings: settingsService.getSettings() })
   },
 
+  hydrateFromCloud: (cloudSettings: RestaurantPaymentSettings) => {
+    if (!cloudSettings || typeof cloudSettings.upiId !== 'string') return
+    try {
+      window.localStorage.setItem('dhrutis_restaurant_settings_v1', JSON.stringify(cloudSettings))
+    } catch {
+      // Ignore storage errors
+    }
+    set({ settings: settingsService.getSettings() })
+  },
+
   saveSettings: input => {
     const saved = settingsService.saveSettings(input)
     set({ settings: saved })
-    broadcastSettingsChange()
+    broadcastSettingsChange(saved)
     return saved
   },
 }))
