@@ -28,6 +28,8 @@ export default function InvoicePage() {
     )
   }
 
+  const isPaid = order.paymentStatus === 'verified' || order.status === 'completed'
+
   const upiUri = buildUpiPaymentUri({
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
@@ -39,7 +41,7 @@ export default function InvoicePage() {
     <div className="invoice-public-shell">
       <div className="invoice-public-actions no-print">
         <button type="button" className="btn-primary" onClick={() => window.print()}>
-          <Printer size={15} /> Print / Save PDF
+          <Printer size={15} /> {isPaid ? 'Download / Print Paid PDF' : 'Print / Save PDF'}
         </button>
       </div>
 
@@ -48,6 +50,23 @@ export default function InvoicePage() {
           <h2>{restaurantConfig.name}</h2>
           <p>{restaurantConfig.address}</p>
           <p>Tel: {restaurantConfig.phones.join(' · ')}</p>
+          {isPaid && (
+            <div
+              style={{
+                display: 'inline-block',
+                marginTop: '8px',
+                padding: '4px 14px',
+                borderRadius: '999px',
+                border: '1.5px solid #1f6e43',
+                color: '#1f6e43',
+                fontSize: '12px',
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+              }}
+            >
+              PAID INVOICE ✓
+            </div>
+          )}
         </header>
 
         <div className="receipt-meta">
@@ -108,34 +127,51 @@ export default function InvoicePage() {
             <span>{order.bill.taxPaise > 0 ? formatPaise(order.bill.taxPaise) : '₹0 (Demo)'}</span>
           </div>
           <div className="receipt-grand-total">
-            <strong>Total Payable</strong>
+            <strong>{isPaid ? 'Amount Paid' : 'Total Payable'}</strong>
             <strong>{formatPaise(order.bill.totalPaise)}</strong>
           </div>
         </div>
 
-        <div
-          style={{
-            margin: '14px 0 8px',
-            paddingTop: '12px',
-            borderTop: '1px dashed #c8bfa8',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <QRCodeSVG value={upiUri} size={140} level="M" />
-          <small style={{ fontSize: '12px', color: '#444' }}>
-            Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
-          </small>
-          <a
-            href={upiUri}
-            className="btn-primary no-print"
-            style={{ textDecoration: 'none', marginTop: '4px' }}
+        {isPaid ? (
+          <div
+            style={{
+              margin: '14px 0 8px',
+              paddingTop: '12px',
+              borderTop: '1px dashed #c8bfa8',
+              textAlign: 'center',
+              color: '#1f6e43',
+              fontSize: '12.5px',
+              fontWeight: 700,
+            }}
           >
-            Pay via UPI App <ExternalLink size={14} />
-          </a>
-        </div>
+            Payment Verified ({(order.paymentMethod || 'UPI').toUpperCase()})
+            {order.paidAt ? ` · ${format(new Date(order.paidAt), 'dd MMM yyyy, h:mm a')}` : ''}
+          </div>
+        ) : (
+          <div
+            style={{
+              margin: '14px 0 8px',
+              paddingTop: '12px',
+              borderTop: '1px dashed #c8bfa8',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <QRCodeSVG value={upiUri} size={140} level="M" />
+            <small style={{ fontSize: '12px', color: '#444' }}>
+              Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
+            </small>
+            <a
+              href={upiUri}
+              className="btn-primary no-print"
+              style={{ textDecoration: 'none', marginTop: '4px' }}
+            >
+              Pay via UPI App <ExternalLink size={14} />
+            </a>
+          </div>
+        )}
 
         <p className="receipt-footer">
           Thank you for dining with {restaurantConfig.name}!

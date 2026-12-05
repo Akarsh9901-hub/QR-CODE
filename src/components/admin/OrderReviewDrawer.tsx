@@ -334,25 +334,41 @@ export default function OrderReviewDrawer({
             {order.customerPhone && onSendWhatsAppBill && (
               <a
                 href={`https://wa.me/91${order.customerPhone}?text=${encodeURIComponent(
-                  `*${restaurantConfig.name} — Tax Invoice*\n` +
-                    `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
-                    `Guest: ${order.customerName || 'Guest'}\n` +
-                    `------------------------------\n` +
-                    order.items
-                      .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
-                      .join('\n') +
-                    `\n------------------------------\n` +
-                    `*Total Payable: ${formatPaise(order.bill.totalPaise)}*\n` +
-                    `UPI ID: ${settings.upiId}\n\n` +
-                    `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}\n\n` +
-                    `Thank you for dining with us!`
+                  order.paymentStatus === 'verified' || order.status === 'completed'
+                    ? `*${restaurantConfig.name} — Paid Tax Invoice*\n` +
+                        `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
+                        `Guest: ${order.customerName || 'Guest'}\n` +
+                        `Status: *PAID ✓* (${(order.paymentMethod || 'UPI').toUpperCase()})\n` +
+                        `------------------------------\n` +
+                        order.items
+                          .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
+                          .join('\n') +
+                        `\n------------------------------\n` +
+                        `*Amount Paid: ${formatPaise(order.bill.totalPaise)}*\n\n` +
+                        `View / Download Paid Invoice PDF:\n${window.location.origin}/bill/${order.id}\n\n` +
+                        `Thank you for dining with us!`
+                    : `*${restaurantConfig.name} — Tax Invoice*\n` +
+                        `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
+                        `Guest: ${order.customerName || 'Guest'}\n` +
+                        `------------------------------\n` +
+                        order.items
+                          .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
+                          .join('\n') +
+                        `\n------------------------------\n` +
+                        `*Total Payable: ${formatPaise(order.bill.totalPaise)}*\n` +
+                        `UPI ID: ${settings.upiId}\n\n` +
+                        `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}\n\n` +
+                        `Thank you for dining with us!`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-secondary"
                 onClick={() => onSendWhatsAppBill(order.id)}
               >
-                <MessageCircle size={15} /> Send Bill on WhatsApp
+                <MessageCircle size={15} />{' '}
+                {order.paymentStatus === 'verified' || order.status === 'completed'
+                  ? 'Send Paid Invoice on WhatsApp'
+                  : 'Send Bill on WhatsApp'}
               </a>
             )}
             {order.paymentStatus !== 'verified' && onVerifyPayment && (

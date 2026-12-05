@@ -19,6 +19,8 @@ export default function PrintableBillModal({ order, onClose }: Props) {
   const qrWrapRef = useRef<HTMLDivElement | null>(null)
   if (!order) return null
 
+  const isPaid = order.paymentStatus === 'verified' || order.status === 'completed'
+
   const upiUri = buildUpiPaymentUri({
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
@@ -47,7 +49,7 @@ export default function PrintableBillModal({ order, onClose }: Props) {
             <Download size={15} /> Save Invoice PNG
           </button>
           <button type="button" className="btn-primary" onClick={() => window.print()}>
-            <Printer size={15} /> Print Bill
+            <Printer size={15} /> {isPaid ? 'Print / Save Paid PDF' : 'Print Bill'}
           </button>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close bill preview">
             <X size={18} />
@@ -119,28 +121,44 @@ export default function PrintableBillModal({ order, onClose }: Props) {
               <span>{order.bill.taxPaise > 0 ? formatPaise(order.bill.taxPaise) : '₹0 (Demo)'}</span>
             </div>
             <div className="receipt-grand-total">
-              <strong>Total Payable</strong>
+              <strong>{isPaid ? 'Amount Paid' : 'Total Payable'}</strong>
               <strong>{formatPaise(order.bill.totalPaise)}</strong>
             </div>
           </div>
 
-          <div
-            ref={qrWrapRef}
-            style={{
-              margin: '14px 0 8px',
-              paddingTop: '12px',
-              borderTop: '1px dashed #c8bfa8',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <QRCodeSVG value={upiUri} size={110} level="M" />
-            <small style={{ fontSize: '11px', color: '#444' }}>
-              Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
-            </small>
-          </div>
+          {isPaid ? (
+            <div
+              style={{
+                margin: '14px 0 8px',
+                paddingTop: '12px',
+                borderTop: '1px dashed #c8bfa8',
+                textAlign: 'center',
+                color: '#1f6e43',
+                fontSize: '12.5px',
+                fontWeight: 700,
+              }}
+            >
+              PAID INVOICE ✓ ({(order.paymentMethod || 'UPI').toUpperCase()})
+            </div>
+          ) : (
+            <div
+              ref={qrWrapRef}
+              style={{
+                margin: '14px 0 8px',
+                paddingTop: '12px',
+                borderTop: '1px dashed #c8bfa8',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <QRCodeSVG value={upiUri} size={110} level="M" />
+              <small style={{ fontSize: '11px', color: '#444' }}>
+                Scan &amp; Pay {formatPaise(order.bill.totalPaise)} · UPI: {settings.upiId}
+              </small>
+            </div>
+          )}
 
           <p className="receipt-footer">
             Thank you for dining with {restaurantConfig.name}!
