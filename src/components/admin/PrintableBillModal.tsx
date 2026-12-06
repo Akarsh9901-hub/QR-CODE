@@ -1,9 +1,10 @@
 import { useRef } from 'react'
 import { format } from 'date-fns'
-import { Download, Printer, X } from 'lucide-react'
+import { Download, FileDown, Printer, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { restaurantConfig } from '../../config/restaurant'
 import { downloadInvoicePng } from '../../lib/invoiceImage'
+import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise } from '../../lib/money'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -43,13 +44,23 @@ export default function PrintableBillModal({ order, onClose }: Props) {
             className="btn-secondary"
             onClick={() => {
               const svg = qrWrapRef.current?.querySelector('svg')
+              void downloadInvoicePdf(order, settings, svg)
+            }}
+          >
+            <FileDown size={15} /> Download PDF
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              const svg = qrWrapRef.current?.querySelector('svg')
               void downloadInvoicePng(order, settings, svg)
             }}
           >
-            <Download size={15} /> Save Invoice PNG
+            <Download size={15} /> PNG
           </button>
           <button type="button" className="btn-primary" onClick={() => window.print()}>
-            <Printer size={15} /> {isPaid ? 'Print / Save Paid PDF' : 'Print Bill'}
+            <Printer size={15} /> Print
           </button>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close bill preview">
             <X size={18} />

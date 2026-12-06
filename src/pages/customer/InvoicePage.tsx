@@ -1,8 +1,10 @@
+import { useRef } from 'react'
 import { format } from 'date-fns'
-import { ExternalLink, Printer } from 'lucide-react'
+import { ExternalLink, FileDown, Printer } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useParams } from 'react-router-dom'
 import { restaurantConfig } from '../../config/restaurant'
+import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise } from '../../lib/money'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useOrderStore } from '../../store/orderStore'
@@ -12,6 +14,7 @@ export default function InvoicePage() {
   const { orderId } = useParams<{ orderId: string }>()
   const orders = useOrderStore(state => state.orders)
   const settings = useSettingsStore(state => state.settings)
+  const qrRef = useRef<HTMLDivElement | null>(null)
 
   const order = orders.find(o => o.id === orderId || o.orderReference === orderId) || null
 
@@ -39,9 +42,19 @@ export default function InvoicePage() {
 
   return (
     <div className="invoice-public-shell">
-      <div className="invoice-public-actions no-print">
-        <button type="button" className="btn-primary" onClick={() => window.print()}>
-          <Printer size={15} /> {isPaid ? 'Download / Print Paid PDF' : 'Print / Save PDF'}
+      <div className="invoice-public-actions no-print" style={{ gap: '8px' }}>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            const svg = qrRef.current?.querySelector('svg')
+            void downloadInvoicePdf(order, settings, svg)
+          }}
+        >
+          <FileDown size={15} /> {isPaid ? 'Download Paid PDF' : 'Download PDF'}
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => window.print()}>
+          <Printer size={15} /> Print
         </button>
       </div>
 
@@ -149,6 +162,7 @@ export default function InvoicePage() {
           </div>
         ) : (
           <div
+            ref={qrRef}
             style={{
               margin: '14px 0 8px',
               paddingTop: '12px',
