@@ -353,7 +353,6 @@ export default function OrderReviewDrawer({
                           .join('\n') +
                         `\n------------------------------\n` +
                         `*Amount Paid: ${formatPaise(order.bill.totalPaise)}*\n\n` +
-                        `View / Download Paid Invoice PDF:\n${window.location.origin}/bill/${order.id}\n\n` +
                         `Thank you for dining with us!`
                     : `*${restaurantConfig.name} — Tax Invoice*\n` +
                         `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
