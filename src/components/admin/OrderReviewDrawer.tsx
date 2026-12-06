@@ -3,7 +3,8 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { QRCodeSVG } from 'qrcode.react'
 import { Check, CheckCircle2, FileDown, MessageCircle, Minus, Plus, Printer, Trash2, X, XCircle } from 'lucide-react'
-import { downloadInvoicePdf, sendPdfDirectlyToWhatsAppApi } from '../../lib/invoicePdf'
+import { restaurantConfig } from '../../config/restaurant'
+import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise, inrToPaise } from '../../lib/money'
 import { billingService } from '../../services/billingService'
 import { buildUpiPaymentUri } from '../../services/settingsService'
@@ -368,38 +369,44 @@ export default function OrderReviewDrawer({
             </button>
 
             {order.customerPhone && onSendWhatsAppBill && (
-              <button
-                type="button"
+              <a
+                href={`https://wa.me/91${order.customerPhone}?text=${encodeURIComponent(
+                  order.paymentStatus === 'verified' || order.status === 'completed'
+                    ? `*${restaurantConfig.name} — Paid Tax Invoice*\n` +
+                        `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
+                        `Guest: ${order.customerName || 'Guest'}\n` +
+                        `Status: *PAID ✓* (${(order.paymentMethod || 'UPI').toUpperCase()})\n` +
+                        `------------------------------\n` +
+                        order.items
+                          .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
+                          .join('\n') +
+                        `\n------------------------------\n` +
+                        `*Amount Paid: ${formatPaise(order.bill.totalPaise)}*\n\n` +
+                        `View / Download Paid Invoice PDF:\n${window.location.origin}/bill/${order.id}\n\n` +
+                        `Thank you for dining with us!`
+                    : `*${restaurantConfig.name} — Tax Invoice*\n` +
+                        `Order: *${order.orderReference}* · Table: *${order.tableNumber || '-'}*\n` +
+                        `Guest: ${order.customerName || 'Guest'}\n` +
+                        `------------------------------\n` +
+                        order.items
+                          .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
+                          .join('\n') +
+                        `\n------------------------------\n` +
+                        `*Total Payable: ${formatPaise(order.bill.totalPaise)}*\n` +
+                        `UPI ID: ${settings.upiId}\n\n` +
+                        `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}\n\n` +
+                        `Thank you for dining with us!`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn-secondary"
-                disabled={sendingPdf}
-                onClick={async () => {
-                  setSendingPdf(true)
-                  try {
-                    const svg = hiddenQrRef.current?.querySelector('svg')
-                    const result = await sendPdfDirectlyToWhatsAppApi(order, settings, svg)
-                    if (result.sent) {
-                      onSendWhatsAppBill(order.id)
-                      toast.success(`PDF bill sent directly to WhatsApp (${order.customerPhone})!`)
-                    } else {
-                      toast.error(
-                        result.error ||
-                          'Direct WhatsApp delivery failed. Check WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in Vercel.'
-                      )
-                    }
-                  } catch {
-                    toast.error('Could not reach /api/send-whatsapp-bill to send PDF.')
-                  } finally {
-                    setSendingPdf(false)
-                  }
-                }}
+                onClick={() => onSendWhatsAppBill(order.id)}
               >
                 <MessageCircle size={15} />{' '}
-                {sendingPdf
-                  ? 'Sending PDF...'
-                  : order.paymentStatus === 'verified' || order.status === 'completed'
-                    ? 'Send Paid PDF on WhatsApp'
-                    : 'Send PDF Bill on WhatsApp'}
-              </button>
+                {order.paymentStatus === 'verified' || order.status === 'completed'
+                  ? 'Send Paid Invoice on WhatsApp'
+                  : 'Send Bill on WhatsApp'}
+              </a>
             )}
             {order.paymentStatus !== 'verified' && onVerifyPayment && (
               <button
