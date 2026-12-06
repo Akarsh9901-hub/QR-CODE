@@ -294,3 +294,64 @@ export async function shareOrSendPdfToWhatsApp(
 
   return 'downloaded'
 }
+
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const result = reader.result
+      if (typeof result !== 'string') {
+        reject(new Error('Failed to encode PDF'))
+        return
+      }
+      const commaIdx = result.indexOf(',')
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result)
+    }
+    reader.onerror = () => reject(new Error('Failed to read PDF blob'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+export type DirectWhatsAppSendResult = {
+  sent: boolean
+  configured: boolean
+  error?: string
+}
+
+export async function sendPdfDirectlyToWhatsAppApi(
+  order: Order,
+  settings: RestaurantPaymentSettings,
+  qrSvgElement?: SVGSVGElement | null
+): Promise<DirectWhatsAppSendResult> {
+  const blob = await generateInvoicePdfBlob(order, settings, qrSvgElement)
+  const pdfBase64 = await blobToBase64(blob)
+  const filename = `Invoice-${order.orderReference}.pdf`
+  const isPaid = order.paymentStatus === 'verified' || order.status === 'completed'
+
+  const caption = isPaid
+    ? `${restaurantConfig.name} — Paid Invoice (${order.orderReference}, Amount Paid: Rs. ${(
+        order.bill.totalPaise / 100
+      ).toFixed(0)}). Thank you for dining with us!`
+    : `${restaurantConfig.name} — Tax Invoice (${order.orderReference}, Total: Rs. ${(
+        order.bill.totalPaise / 100
+      ).toFixed(0)}). UPI ID: ${settings.upiId}`
+
+  const response = await fetch('/api/send-whatsapp-bill', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      phone: order.customerPhone,
+      filename,
+      caption,
+      pdfBase64,
+    }),
+  })
+
+  const data = (await response.json().catch(() => ({}))) as Partial<DirectWhatsAppSendResult>
+  return {
+    sent: Boolean(data.sent),
+    configured: data.configured !== false,
+    error: data.error,
+  }
+}

@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { QRCodeSVG } from 'qrcode.react'
 import { Check, CheckCircle2, FileDown, MessageCircle, Minus, Plus, Printer, Trash2, X, XCircle } from 'lucide-react'
-import { downloadInvoicePdf, shareOrSendPdfToWhatsApp } from '../../lib/invoicePdf'
+import { downloadInvoicePdf, sendPdfDirectlyToWhatsAppApi } from '../../lib/invoicePdf'
 import { formatPaise, inrToPaise } from '../../lib/money'
 import { billingService } from '../../services/billingService'
 import { buildUpiPaymentUri } from '../../services/settingsService'
@@ -376,20 +376,29 @@ export default function OrderReviewDrawer({
                   setSendingPdf(true)
                   try {
                     const svg = hiddenQrRef.current?.querySelector('svg')
-                    const mode = await shareOrSendPdfToWhatsApp(order, settings, svg)
-                    onSendWhatsAppBill(order.id)
-                    if (mode === 'downloaded') {
-                      toast.success('PDF downloaded & WhatsApp chat opened — attach the PDF and send!')
+                    const result = await sendPdfDirectlyToWhatsAppApi(order, settings, svg)
+                    if (result.sent) {
+                      onSendWhatsAppBill(order.id)
+                      toast.success(`PDF bill sent directly to WhatsApp (${order.customerPhone})!`)
+                    } else {
+                      toast.error(
+                        result.error ||
+                          'Direct WhatsApp delivery failed. Check WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID in Vercel.'
+                      )
                     }
+                  } catch {
+                    toast.error('Could not reach /api/send-whatsapp-bill to send PDF.')
                   } finally {
                     setSendingPdf(false)
                   }
                 }}
               >
                 <MessageCircle size={15} />{' '}
-                {order.paymentStatus === 'verified' || order.status === 'completed'
-                  ? 'Send Paid PDF on WhatsApp'
-                  : 'Send PDF Bill on WhatsApp'}
+                {sendingPdf
+                  ? 'Sending PDF...'
+                  : order.paymentStatus === 'verified' || order.status === 'completed'
+                    ? 'Send Paid PDF on WhatsApp'
+                    : 'Send PDF Bill on WhatsApp'}
               </button>
             )}
             {order.paymentStatus !== 'verified' && onVerifyPayment && (
