@@ -203,9 +203,13 @@ export default function CustomerMenuPage() {
         <OrderPreparingScreen
           order={activeOrder}
           onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={orderId => {
-            submitCustomerPayment(orderId)
-            toast.success('Payment submitted! Waiting for owner verification.')
+          onSubmitPayment={(orderId, method) => {
+            submitCustomerPayment(orderId, undefined, method)
+            toast.success(
+              method === 'cash'
+                ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
+                : 'UPI payment submitted! Waiting for owner verification.'
+            )
           }}
         />
       </div>
@@ -332,9 +336,13 @@ export default function CustomerMenuPage() {
         <OrderPreparingScreen
           order={activeOrder}
           onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={orderId => {
-            submitCustomerPayment(orderId)
-            toast.success('Payment submitted! Waiting for owner verification.')
+          onSubmitPayment={(orderId, method) => {
+            submitCustomerPayment(orderId, undefined, method)
+            toast.success(
+              method === 'cash'
+                ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
+                : 'UPI payment submitted! Waiting for owner verification.'
+            )
           }}
         />
       </div>
@@ -500,9 +508,13 @@ export default function CustomerMenuPage() {
         <OrderPreparingScreen
           order={activeOrder}
           onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={orderId => {
-            submitCustomerPayment(orderId)
-            toast.success('Payment submitted! Waiting for owner verification.')
+          onSubmitPayment={(orderId, method) => {
+            submitCustomerPayment(orderId, undefined, method)
+            toast.success(
+              method === 'cash'
+                ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
+                : 'UPI payment submitted! Waiting for owner verification.'
+            )
           }}
         />
       </div>

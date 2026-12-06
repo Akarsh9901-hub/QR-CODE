@@ -1111,9 +1111,11 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
           markBillSent(id, session.displayName)
           toast.success('Bill marked as sent on WhatsApp')
         }}
-        onVerifyPayment={id => {
-          verifyOrderPayment(id, session.displayName, 'upi')
-          toast.success('Payment verified & order completed')
+        onVerifyPayment={(id, method) => {
+          verifyOrderPayment(id, session.displayName, method)
+          toast.success(
+            `${method === 'cash' ? 'Cash (Counter)' : 'UPI'} payment verified & order completed`
+          )
         }}
         onOpenBill={order => setBillOrder(order)}
       />

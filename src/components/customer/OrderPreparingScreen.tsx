@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import { QRCodeSVG } from 'qrcode.react'
 import {
+  Banknote,
   CheckCircle2,
   ChefHat,
   Clock,
@@ -15,13 +16,13 @@ import { restaurantConfig } from '../../config/restaurant'
 import { formatPaise } from '../../lib/money'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
-import type { Order, OrderStatus } from '../../types/ordering'
+import type { Order, OrderStatus, PaymentMethod } from '../../types/ordering'
 import StatusBadge from '../shared/StatusBadge'
 
 type Props = {
   order: Order
   onBrowseMenu: () => void
-  onSubmitPayment?: (orderId: string) => void
+  onSubmitPayment?: (orderId: string, method: PaymentMethod) => void
 }
 
 const PROGRESS_STEPS: Array<{ key: OrderStatus; label: string }> = [
@@ -193,8 +194,9 @@ export default function OrderPreparingScreen({
               <div className="preparing-pending-verify" role="status">
                 <CheckCircle2 size={16} aria-hidden="true" />
                 <span>
-                  Payment submitted ({order.paymentReference || 'UPI'}). Waiting for owner
-                  verification…
+                  {order.paymentMethod === 'cash'
+                    ? `Please pay ${formatPaise(order.bill.totalPaise)} in cash directly at the counter. Waiting for owner confirmation…`
+                    : `Payment submitted (${order.paymentReference || 'UPI'}). Waiting for owner verification…`}
                 </span>
               </div>
             ) : (
@@ -214,14 +216,40 @@ export default function OrderPreparingScreen({
                         <button
                           type="button"
                           className="preparing-paid-btn"
-                          onClick={() => onSubmitPayment(order.id)}
+                          onClick={() => onSubmitPayment(order.id, 'upi')}
                         >
-                          I Have Paid
+                          I Have Paid (UPI)
                         </button>
                       )}
                     </div>
                   </div>
                 </div>
+                {onSubmitPayment && (
+                  <button
+                    type="button"
+                    className="preparing-cash-btn"
+                    onClick={() => onSubmitPayment(order.id, 'cash')}
+                    style={{
+                      marginTop: '12px',
+                      width: '100%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(198, 161, 91, 0.4)',
+                      background: 'rgba(245, 239, 227, 0.06)',
+                      color: '#F5EFE3',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Banknote size={15} aria-hidden="true" />
+                    <span>Pay Cash Directly at Counter ({formatPaise(order.bill.totalPaise)})</span>
+                  </button>
+                )}
               </>
             )}
           </div>

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import { Check, CheckCircle2, MessageCircle, Minus, Plus, Printer, Receipt, Trash2, X, XCircle } from 'lucide-react'
+import { Banknote, Check, CheckCircle2, MessageCircle, Minus, Plus, Printer, Receipt, Trash2, X, XCircle } from 'lucide-react'
 import { restaurantConfig } from '../../config/restaurant'
 import { formatPaise, inrToPaise } from '../../lib/money'
 import { billingService } from '../../services/billingService'
 import { useSettingsStore } from '../../store/settingsStore'
-import type { Order, OrderLineItem } from '../../types/ordering'
+import type { Order, OrderLineItem, PaymentMethod } from '../../types/ordering'
 import StatusBadge from '../shared/StatusBadge'
 
 type Props = {
@@ -21,7 +21,7 @@ type Props = {
   onMarkServed: (orderId: string) => void
   onMarkCompleted: (orderId: string) => void
   onSendWhatsAppBill?: (orderId: string) => void
-  onVerifyPayment?: (orderId: string) => void
+  onVerifyPayment?: (orderId: string, method: PaymentMethod) => void
   onOpenBill: (order: Order) => void
 }
 
@@ -158,9 +158,11 @@ export default function OrderReviewDrawer({
             }}
           >
             {order.paymentStatus === 'verified'
-              ? 'Payment Verified ✓'
+              ? `Payment Verified ✓ (${(order.paymentMethod || 'UPI').toUpperCase()})`
               : order.paymentStatus === 'pending_verification'
-                ? 'Payment Pending Verification'
+                ? order.paymentMethod === 'cash'
+                  ? 'Cash at Counter Pending'
+                  : 'UPI Pending Verification'
                 : 'Unpaid'}
           </span>
         </div>
@@ -379,13 +381,23 @@ export default function OrderReviewDrawer({
               </a>
             )}
             {order.paymentStatus !== 'verified' && onVerifyPayment && (
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => onVerifyPayment(order.id)}
-              >
-                <CheckCircle2 size={15} /> Verify Payment
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onVerifyPayment(order.id, 'upi')}
+                >
+                  <CheckCircle2 size={15} /> Verify UPI
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ background: '#8a6621', borderColor: '#8a6621' }}
+                  onClick={() => onVerifyPayment(order.id, 'cash')}
+                >
+                  <Banknote size={15} /> Verify Cash (Counter)
+                </button>
+              </>
             )}
             {order.status === 'served' && !onVerifyPayment && (
               <button type="button" className="btn-primary" onClick={() => onMarkCompleted(order.id)}>

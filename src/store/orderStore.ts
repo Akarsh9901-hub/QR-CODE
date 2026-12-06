@@ -60,7 +60,11 @@ type OrderState = {
     note?: string
   ) => Order
   markBillSent: (orderId: string, actorName: string) => Order
-  submitCustomerPayment: (orderId: string, paymentReference?: string) => Order
+  submitCustomerPayment: (
+    orderId: string,
+    paymentReference?: string,
+    method?: PaymentMethod
+  ) => Order
   verifyOrderPayment: (orderId: string, actorName: string, method?: PaymentMethod) => Order
   resetAllDemoOrders: () => void
 }
@@ -124,8 +128,8 @@ export const useOrderStore = create<OrderState>((set) => ({
     return updated
   },
 
-  submitCustomerPayment: (orderId, paymentReference) => {
-    const updated = orderService.submitCustomerPayment(orderId, paymentReference)
+  submitCustomerPayment: (orderId, paymentReference, method) => {
+    const updated = orderService.submitCustomerPayment(orderId, paymentReference, method)
     const nextOrders = orderService.listOrders()
     set({ orders: nextOrders })
     broadcastOrderChange(nextOrders)

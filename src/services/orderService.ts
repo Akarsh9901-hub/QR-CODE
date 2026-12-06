@@ -35,7 +35,11 @@ export interface OrderRepository {
     note?: string
   ): Order
   markBillSent(orderId: string, actorName: string): Order
-  submitCustomerPayment(orderId: string, paymentReference?: string): Order
+  submitCustomerPayment(
+    orderId: string,
+    paymentReference?: string,
+    method?: PaymentMethod
+  ): Order
   verifyOrderPayment(orderId: string, actorName: string, method?: PaymentMethod): Order
   resetDemoOrders(): Order[]
 }
@@ -334,18 +338,25 @@ export const orderService: OrderRepository = {
     return updatedOrder
   },
 
-  submitCustomerPayment(orderId: string, paymentReference?: string): Order {
+  submitCustomerPayment(
+    orderId: string,
+    paymentReference?: string,
+    method: PaymentMethod = 'upi'
+  ): Order {
     const orders = loadOrdersFromStorage()
     const index = orders.findIndex(o => o.id === orderId)
     if (index === -1) throw new Error('Order not found.')
 
     const current = orders[index]
     const now = new Date().toISOString()
+    const isCash = method === 'cash'
     const updatedOrder: Order = {
       ...current,
       paymentStatus: 'pending_verification',
-      paymentMethod: 'upi',
-      paymentReference: paymentReference?.trim() || `UPI-${current.orderReference}`,
+      paymentMethod: method,
+      paymentReference:
+        paymentReference?.trim() ||
+        `${isCash ? 'CASH' : 'UPI'}-${current.orderReference}`,
       updatedAt: now,
       statusHistory: [
         ...current.statusHistory,
@@ -355,7 +366,9 @@ export const orderService: OrderRepository = {
           toStatus: current.status,
           changedAt: now,
           changedBy: current.tableNumber ? `Table ${current.tableNumber} Guest` : 'Guest',
-          note: 'Customer marked UPI payment as completed; awaiting verification.',
+          note: isCash
+            ? 'Customer selected Cash payment at the counter; awaiting owner confirmation.'
+            : 'Customer marked UPI payment as completed; awaiting verification.',
         },
       ],
     }
