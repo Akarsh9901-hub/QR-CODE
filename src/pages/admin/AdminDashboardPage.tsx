@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { format, isToday } from 'date-fns'
 import toast from 'react-hot-toast'
 import {
+  Banknote,
   BarChart3,
   Bell,
   Calendar,
@@ -22,6 +23,8 @@ import {
   Search,
   Settings,
   ShoppingBag,
+  Smartphone,
+  TrendingUp,
   Utensils,
   X,
 } from 'lucide-react'
@@ -44,7 +47,7 @@ import MenuEditModal from '../../components/admin/MenuEditModal'
 import TransactionStatsChart from '../../components/admin/TransactionStatsChart'
 import QrManagementSection from '../../components/admin/QrManagementSection'
 
-type Section = 'overview' | 'orders' | 'menu' | 'tables' | 'billing' | 'reports' | 'settings'
+type Section = 'overview' | 'orders' | 'menu' | 'tables' | 'analytics' | 'billing' | 'reports' | 'settings'
 
 type Props = {
   session: DemoSession
@@ -56,6 +59,7 @@ const MENU_NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof LayoutDas
   { id: 'orders', label: 'Orders', icon: ClipboardList },
   { id: 'menu', label: 'Menu Management', icon: Utensils },
   { id: 'tables', label: 'QR Code Management', icon: QrCode },
+  { id: 'analytics', label: 'Analytics', icon: TrendingUp },
 ]
 
 const ACCOUNT_NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof Receipt }> = [
@@ -159,6 +163,101 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     () => orders.filter(o => o.status === 'pending_approval'),
     [orders]
   )
+
+  const paymentAnalytics = useMemo(() => {
+    const verifiedOrders = orders
+      .filter(o => o.paymentStatus === 'verified' || o.status === 'completed')
+      .sort(
+        (a, b) =>
+          new Date(b.paidAt || b.updatedAt || b.createdAt).getTime() -
+          new Date(a.paidAt || a.updatedAt || a.createdAt).getTime()
+      )
+
+    let todayUpiPaise = 0
+    let todayUpiCount = 0
+    let todayCashPaise = 0
+    let todayCashCount = 0
+    let allUpiPaise = 0
+    let allCashPaise = 0
+
+    const dailyMap = new Map<
+      string,
+      {
+        dateKey: string
+        dateLabel: string
+        orderCount: number
+        upiPaise: number
+        cashPaise: number
+        totalPaise: number
+      }
+    >()
+
+    for (const order of verifiedOrders) {
+      const paidDate = new Date(order.paidAt || order.updatedAt || order.createdAt)
+      const isCash = order.paymentMethod === 'cash'
+      const amt = order.bill.totalPaise
+
+      if (isCash) {
+        allCashPaise += amt
+      } else {
+        allUpiPaise += amt
+      }
+
+      if (isToday(paidDate)) {
+        if (isCash) {
+          todayCashPaise += amt
+          todayCashCount += 1
+        } else {
+          todayUpiPaise += amt
+          todayUpiCount += 1
+        }
+      }
+
+      const dateKey = format(paidDate, 'yyyy-MM-dd')
+      const existing = dailyMap.get(dateKey) || {
+        dateKey,
+        dateLabel: format(paidDate, 'dd MMM yyyy (EEE)'),
+        orderCount: 0,
+        upiPaise: 0,
+        cashPaise: 0,
+        totalPaise: 0,
+      }
+      existing.orderCount += 1
+      if (isCash) {
+        existing.cashPaise += amt
+      } else {
+        existing.upiPaise += amt
+      }
+      existing.totalPaise += amt
+      dailyMap.set(dateKey, existing)
+    }
+
+    const pendingCollectionPaise = orders
+      .filter(
+        o =>
+          !['rejected', 'cancelled', 'completed'].includes(o.status) &&
+          o.paymentStatus !== 'verified'
+      )
+      .reduce((sum, o) => sum + o.bill.totalPaise, 0)
+
+    const dailyRows = Array.from(dailyMap.values()).sort((a, b) =>
+      b.dateKey.localeCompare(a.dateKey)
+    )
+
+    return {
+      verifiedOrders,
+      todayUpiPaise,
+      todayUpiCount,
+      todayCashPaise,
+      todayCashCount,
+      todayTotalPaise: todayUpiPaise + todayCashPaise,
+      allUpiPaise,
+      allCashPaise,
+      allTotalPaise: allUpiPaise + allCashPaise,
+      pendingCollectionPaise,
+      dailyRows,
+    }
+  }, [orders])
 
   const menuPerformanceRows = useMemo(() => {
     const qtyByItemId = new Map<string, number>()
@@ -830,6 +929,183 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
           )}
 
           {section === 'tables' && <QrManagementSection orders={orders} />}
+
+          {section === 'analytics' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2>Daily Earnings &amp; Payment Analytics</h2>
+                    <span className="panel-note">
+                      Live breakdown of verified money received via UPI / QR vs. Cash at Counter
+                    </span>
+                  </div>
+                </div>
+
+                <div className="kpi-grid">
+                  <div className="kpi-card">
+                    <span>Today&apos;s Total Received</span>
+                    <strong>{formatPaise(paymentAnalytics.todayTotalPaise)}</strong>
+                    <small>
+                      {paymentAnalytics.todayUpiCount + paymentAnalytics.todayCashCount} paid orders
+                      today
+                    </small>
+                  </div>
+
+                  <div className="kpi-card">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Smartphone size={14} /> Today&apos;s UPI / QR
+                    </span>
+                    <strong style={{ color: '#173C30' }}>
+                      {formatPaise(paymentAnalytics.todayUpiPaise)}
+                    </strong>
+                    <small>{paymentAnalytics.todayUpiCount} UPI / QR payments</small>
+                  </div>
+
+                  <div className="kpi-card">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Banknote size={14} /> Today&apos;s Cash (Counter)
+                    </span>
+                    <strong style={{ color: '#8a6621' }}>
+                      {formatPaise(paymentAnalytics.todayCashPaise)}
+                    </strong>
+                    <small>{paymentAnalytics.todayCashCount} cash payments</small>
+                  </div>
+
+                  <div className="kpi-card">
+                    <span>Pending / Unverified Bills</span>
+                    <strong>{formatPaise(paymentAnalytics.pendingCollectionPaise)}</strong>
+                    <small>
+                      All-time verified: {formatPaise(paymentAnalytics.allTotalPaise)} (UPI:{' '}
+                      {formatPaise(paymentAnalytics.allUpiPaise)} · Cash:{' '}
+                      {formatPaise(paymentAnalytics.allCashPaise)})
+                    </small>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2>Date-Wise Daily Earnings</h2>
+                    <span className="panel-note">
+                      Track UPI / QR and Cash collections per day
+                    </span>
+                  </div>
+                </div>
+
+                {paymentAnalytics.dailyRows.length === 0 ? (
+                  <p className="empty-admin-note">
+                    No verified payments yet. Verify UPI or Cash payments on served orders to see
+                    daily earnings here.
+                  </p>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Paid Orders</th>
+                          <th>UPI / QR Received</th>
+                          <th>Cash (Counter) Received</th>
+                          <th>Total Daily Earnings</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paymentAnalytics.dailyRows.map(row => (
+                          <tr key={row.dateKey}>
+                            <td className="order-ref-cell">{row.dateLabel}</td>
+                            <td>{row.orderCount}</td>
+                            <td style={{ color: '#173C30', fontWeight: 700 }}>
+                              {formatPaise(row.upiPaise)}
+                            </td>
+                            <td style={{ color: '#8a6621', fontWeight: 700 }}>
+                              {formatPaise(row.cashPaise)}
+                            </td>
+                            <td className="order-total-cell">{formatPaise(row.totalPaise)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2>Verified Payment Log</h2>
+                    <span className="panel-note">Recent UPI / QR and Cash settlements</span>
+                  </div>
+                </div>
+
+                {paymentAnalytics.verifiedOrders.length === 0 ? (
+                  <p className="empty-admin-note">No verified transactions recorded yet.</p>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Order Ref</th>
+                          <th>Table</th>
+                          <th>Guest</th>
+                          <th>Payment Mode</th>
+                          <th>Verified At</th>
+                          <th>Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paymentAnalytics.verifiedOrders.slice(0, 30).map(order => {
+                          const isCash = order.paymentMethod === 'cash'
+                          return (
+                            <tr
+                              key={order.id}
+                              onClick={() => setSelectedOrderId(order.id)}
+                              style={{ cursor: 'pointer' }}
+                            >
+                              <td className="order-ref-cell">{order.orderReference}</td>
+                              <td>
+                                {order.tableNumber ? `Table ${order.tableNumber}` : 'Walk-in'}
+                              </td>
+                              <td>{order.customerName || 'Guest'}</td>
+                              <td>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                    background: isCash
+                                      ? 'rgba(182, 150, 88, 0.16)'
+                                      : 'rgba(23, 60, 48, 0.12)',
+                                    color: isCash ? '#8a6621' : '#173C30',
+                                  }}
+                                >
+                                  {isCash ? 'CASH (COUNTER)' : 'UPI / QR'}
+                                </span>
+                              </td>
+                              <td>
+                                {format(
+                                  new Date(order.paidAt || order.updatedAt || order.createdAt),
+                                  'dd MMM, h:mm a'
+                                )}
+                              </td>
+                              <td className="order-total-cell">
+                                {formatPaise(order.bill.totalPaise)}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {section === 'billing' && (
             <div className="admin-panel">
