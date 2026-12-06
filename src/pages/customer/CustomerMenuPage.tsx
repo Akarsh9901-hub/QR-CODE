@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowUp, Clock3, MessageCircle, Phone, Sparkles, Star } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowUp,
+  Clock3,
+  MessageCircle,
+  Phone,
+  Receipt,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  UtensilsCrossed,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { restaurantConfig } from '../../config/restaurant'
 import { getItemDescription } from '../../data/menuDescriptions'
@@ -192,6 +203,59 @@ export default function CustomerMenuPage() {
     )
   }
 
+  const isPreparingView = Boolean(
+    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
+  )
+
+  const mobileBottomNav =
+    isTableValid && guestCheckIn ? (
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${!isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            setShowPreparingScreen(false)
+            setTimeout(() => {
+              const el = document.getElementById('explore-menu')
+              if (el) el.scrollIntoView({ behavior: 'smooth' })
+            }, 50)
+          }}
+        >
+          <UtensilsCrossed size={18} aria-hidden="true" />
+          <span>Menu</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            if (activeOrder) {
+              setShowPreparingScreen(true)
+            } else {
+              toast('No active order yet — add dishes from the menu!')
+            }
+          }}
+        >
+          <Receipt size={18} aria-hidden="true" />
+          <span>Orders</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${cartOpen ? 'is-active' : ''}`}
+          onClick={() => setCartOpen(true)}
+        >
+          <span className="mobile-bottom-nav-icon-wrap">
+            <ShoppingBag size={18} aria-hidden="true" />
+            {cartCount > 0 && <b className="mobile-bottom-nav-badge">{cartCount}</b>}
+          </span>
+          <span>Cart</span>
+        </button>
+      </nav>
+    ) : null
+
   if (
     isTableValid &&
     guestCheckIn &&
@@ -212,6 +276,7 @@ export default function CustomerMenuPage() {
             )
           }}
         />
+        {mobileBottomNav}
       </div>
     )
   }
@@ -325,6 +390,59 @@ export default function CustomerMenuPage() {
     )
   }
 
+  const isPreparingView = Boolean(
+    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
+  )
+
+  const mobileBottomNav =
+    isTableValid && guestCheckIn ? (
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${!isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            setShowPreparingScreen(false)
+            setTimeout(() => {
+              const el = document.getElementById('explore-menu')
+              if (el) el.scrollIntoView({ behavior: 'smooth' })
+            }, 50)
+          }}
+        >
+          <UtensilsCrossed size={18} aria-hidden="true" />
+          <span>Menu</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            if (activeOrder) {
+              setShowPreparingScreen(true)
+            } else {
+              toast('No active order yet — add dishes from the menu!')
+            }
+          }}
+        >
+          <Receipt size={18} aria-hidden="true" />
+          <span>Orders</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${cartOpen ? 'is-active' : ''}`}
+          onClick={() => setCartOpen(true)}
+        >
+          <span className="mobile-bottom-nav-icon-wrap">
+            <ShoppingBag size={18} aria-hidden="true" />
+            {cartCount > 0 && <b className="mobile-bottom-nav-badge">{cartCount}</b>}
+          </span>
+          <span>Cart</span>
+        </button>
+      </nav>
+    ) : null
+
   if (
     isTableValid &&
     guestCheckIn &&
@@ -345,6 +463,7 @@ export default function CustomerMenuPage() {
             )
           }}
         />
+        {mobileBottomNav}
       </div>
     )
   }
@@ -497,6 +616,59 @@ export default function CustomerMenuPage() {
     )
   }
 
+  const isPreparingView = Boolean(
+    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
+  )
+
+  const mobileBottomNav =
+    isTableValid && guestCheckIn ? (
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${!isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            setShowPreparingScreen(false)
+            setTimeout(() => {
+              const el = document.getElementById('explore-menu')
+              if (el) el.scrollIntoView({ behavior: 'smooth' })
+            }, 50)
+          }}
+        >
+          <UtensilsCrossed size={18} aria-hidden="true" />
+          <span>Menu</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${isPreparingView && !cartOpen ? 'is-active' : ''}`}
+          onClick={() => {
+            setCartOpen(false)
+            if (activeOrder) {
+              setShowPreparingScreen(true)
+            } else {
+              toast('No active order yet — add dishes from the menu!')
+            }
+          }}
+        >
+          <Receipt size={18} aria-hidden="true" />
+          <span>Orders</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-bottom-nav-btn ${cartOpen ? 'is-active' : ''}`}
+          onClick={() => setCartOpen(true)}
+        >
+          <span className="mobile-bottom-nav-icon-wrap">
+            <ShoppingBag size={18} aria-hidden="true" />
+            {cartCount > 0 && <b className="mobile-bottom-nav-badge">{cartCount}</b>}
+          </span>
+          <span>Cart</span>
+        </button>
+      </nav>
+    ) : null
+
   if (
     isTableValid &&
     guestCheckIn &&
@@ -517,6 +689,7 @@ export default function CustomerMenuPage() {
             )
           }}
         />
+        {mobileBottomNav}
       </div>
     )
   }
@@ -711,6 +884,8 @@ export default function CustomerMenuPage() {
         onClearCart={clearCart}
         onSubmitOrder={handleSubmitOrder}
       />
+
+      {mobileBottomNav}
     </div>
   )
 }
