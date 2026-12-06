@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import toast from 'react-hot-toast'
-import { QRCodeSVG } from 'qrcode.react'
-import { Check, CheckCircle2, FileDown, MessageCircle, Minus, Plus, Printer, Trash2, X, XCircle } from 'lucide-react'
+import { Check, CheckCircle2, MessageCircle, Minus, Plus, Printer, Receipt, Trash2, X, XCircle } from 'lucide-react'
 import { restaurantConfig } from '../../config/restaurant'
-import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise, inrToPaise } from '../../lib/money'
 import { billingService } from '../../services/billingService'
-import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
 import type { Order, OrderLineItem } from '../../types/ordering'
 import StatusBadge from '../shared/StatusBadge'
@@ -45,9 +41,7 @@ export default function OrderReviewDrawer({
   const [discountInr, setDiscountInr] = useState('0')
   const [rejectReason, setRejectReason] = useState('')
   const [showRejectBox, setShowRejectBox] = useState(false)
-  const [sendingPdf, setSendingPdf] = useState(false)
   const settings = useSettingsStore(state => state.settings)
-  const hiddenQrRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (!order) return
@@ -337,35 +331,12 @@ export default function OrderReviewDrawer({
 
         {(order.status === 'served' || order.status === 'completed') && (
           <div className="admin-drawer-footer" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <div ref={hiddenQrRef} style={{ position: 'absolute', left: '-9999px', width: 0, height: 0, overflow: 'hidden' }} aria-hidden="true">
-              <QRCodeSVG
-                value={buildUpiPaymentUri({
-                  upiId: settings.upiId,
-                  payeeName: settings.upiPayeeName,
-                  amountPaise: order.bill.totalPaise,
-                  note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
-                })}
-                size={160}
-                level="M"
-              />
-            </div>
-
             <button
               type="button"
               className="btn-secondary"
-              disabled={sendingPdf}
-              onClick={async () => {
-                setSendingPdf(true)
-                try {
-                  const svg = hiddenQrRef.current?.querySelector('svg')
-                  await downloadInvoicePdf(order, settings, svg)
-                  toast.success(`Downloaded Invoice-${order.orderReference}.pdf`)
-                } finally {
-                  setSendingPdf(false)
-                }
-              }}
+              onClick={() => onOpenBill(order)}
             >
-              <FileDown size={15} /> Download PDF
+              <Receipt size={15} /> Open POS Bill &amp; QR
             </button>
 
             {order.customerPhone && onSendWhatsAppBill && (

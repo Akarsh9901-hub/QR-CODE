@@ -1,10 +1,7 @@
-import { useRef } from 'react'
 import { format } from 'date-fns'
-import { Download, FileDown, Printer, X } from 'lucide-react'
+import { Printer, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { restaurantConfig } from '../../config/restaurant'
-import { downloadInvoicePng } from '../../lib/invoiceImage'
-import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise } from '../../lib/money'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -17,7 +14,6 @@ type Props = {
 
 export default function PrintableBillModal({ order, onClose }: Props) {
   const settings = useSettingsStore(state => state.settings)
-  const qrWrapRef = useRef<HTMLDivElement | null>(null)
   if (!order) return null
 
   const isPaid = order.paymentStatus === 'verified' || order.status === 'completed'
@@ -39,28 +35,8 @@ export default function PrintableBillModal({ order, onClose }: Props) {
         aria-label={`Printable bill for ${order.orderReference}`}
       >
         <div className="bill-modal-actions no-print" style={{ gap: '8px' }}>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              const svg = qrWrapRef.current?.querySelector('svg')
-              void downloadInvoicePdf(order, settings, svg)
-            }}
-          >
-            <FileDown size={15} /> Download PDF
-          </button>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              const svg = qrWrapRef.current?.querySelector('svg')
-              void downloadInvoicePng(order, settings, svg)
-            }}
-          >
-            <Download size={15} /> PNG
-          </button>
           <button type="button" className="btn-primary" onClick={() => window.print()}>
-            <Printer size={15} /> Print
+            <Printer size={15} /> {isPaid ? 'Print Paid POS Bill' : 'Print POS Bill'}
           </button>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close bill preview">
             <X size={18} />
@@ -153,7 +129,6 @@ export default function PrintableBillModal({ order, onClose }: Props) {
             </div>
           ) : (
             <div
-              ref={qrWrapRef}
               style={{
                 margin: '14px 0 8px',
                 paddingTop: '12px',
