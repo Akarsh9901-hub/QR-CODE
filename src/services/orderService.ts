@@ -4,6 +4,7 @@ import type { CartLine } from '../types'
 import type { GuestLocation, Order, OrderLineItem, OrderStatus, PaymentMethod } from '../types/ordering'
 import { billingService } from './billingService'
 import { menuService } from './menuService'
+import { settingsService } from './settingsService'
 import { tableService } from './tableService'
 
 const ORDERS_STORAGE_KEY = 'dhrutis_orders_v1'
@@ -164,6 +165,9 @@ export const orderService: OrderRepository = {
     const bill = billingService.calculateBill(orderItems, 0, 0)
     const now = new Date().toISOString()
 
+    const autoApprove = Boolean(settingsService.getSettings().autoApproveOrders)
+    const initialStatus: OrderStatus = autoApprove ? 'approved' : 'pending_approval'
+
     const newOrder: Order = {
       id: generateId(),
       orderReference: generateOrderReference(),
@@ -174,7 +178,7 @@ export const orderService: OrderRepository = {
       customerPhone: input.customerPhone?.trim() || undefined,
       guestLocation: input.guestLocation,
       orderNotes: input.orderNotes?.trim() || undefined,
-      status: 'pending_approval',
+      status: initialStatus,
       paymentStatus: 'unpaid',
       items: orderItems,
       bill,
@@ -182,10 +186,12 @@ export const orderService: OrderRepository = {
         {
           id: generateId(),
           fromStatus: null,
-          toStatus: 'pending_approval',
+          toStatus: initialStatus,
           changedAt: now,
           changedBy: `Table ${resolvedTableNumber} Guest`,
-          note: 'Order submitted by customer; awaiting owner approval.',
+          note: autoApprove
+            ? 'Order auto-approved; sent directly to kitchen.'
+            : 'Order submitted by customer; awaiting owner approval.',
         },
       ],
       createdAt: now,

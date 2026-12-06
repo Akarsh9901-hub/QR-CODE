@@ -1,12 +1,15 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { ChefHat, ArrowLeft, LayoutDashboard } from 'lucide-react'
+import { ChefHat, ArrowLeft, LayoutDashboard, Volume2, VolumeX } from 'lucide-react'
+import { playOrderChime } from '../../lib/soundAlert'
 import { useOrderStore } from '../../store/orderStore'
 import KitchenOrderCard from '../../components/kitchen/KitchenOrderCard'
 
 export default function KitchenDisplayPage() {
   const { orders, transitionOrderStatus } = useOrderStore()
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const knownApprovedIdsRef = useRef<Set<string> | null>(null)
 
   // Strictly only approved, preparing, and ready orders appear in the kitchen queue.
   // Pending-approval orders are NEVER shown in the kitchen.
@@ -25,6 +28,22 @@ export default function KitchenDisplayPage() {
   const approvedCount = kitchenOrders.filter(o => o.status === 'approved').length
   const preparingCount = kitchenOrders.filter(o => o.status === 'preparing').length
   const readyCount = kitchenOrders.filter(o => o.status === 'ready').length
+
+  useEffect(() => {
+    const approvedIds = new Set(
+      kitchenOrders.filter(o => o.status === 'approved').map(o => o.id)
+    )
+    if (knownApprovedIdsRef.current === null) {
+      knownApprovedIdsRef.current = approvedIds
+      return
+    }
+    const hasNew = Array.from(approvedIds).some(id => !knownApprovedIdsRef.current!.has(id))
+    knownApprovedIdsRef.current = approvedIds
+    if (hasNew && soundEnabled) {
+      playOrderChime()
+      toast('New kitchen order ready to prepare!', { icon: '🔔' })
+    }
+  }, [kitchenOrders, soundEnabled])
 
   const handleAction = (
     orderId: string,
@@ -57,6 +76,15 @@ export default function KitchenDisplayPage() {
         </div>
 
         <div className="kitchen-nav-links">
+          <button
+            type="button"
+            className="kitchen-link-btn"
+            onClick={() => setSoundEnabled(prev => !prev)}
+            style={{ cursor: 'pointer' }}
+          >
+            {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            {soundEnabled ? 'Sound On' : 'Muted'}
+          </button>
           <Link to="/admin" className="kitchen-link-btn">
             <LayoutDashboard size={15} /> Owner
           </Link>

@@ -27,6 +27,7 @@ type SettingsState = {
     upiId: string
     upiPayeeName: string
     whatsappNumber: string
+    autoApproveOrders?: boolean
   }) => RestaurantPaymentSettings
 }
 

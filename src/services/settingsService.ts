@@ -6,6 +6,7 @@ export type RestaurantPaymentSettings = {
   upiId: string
   upiPayeeName: string
   whatsappNumber: string
+  autoApproveOrders?: boolean
   updatedAt?: string
 }
 
@@ -13,6 +14,7 @@ const DEFAULT_SETTINGS: RestaurantPaymentSettings = {
   upiId: restaurantConfig.upiId || 'dhrutiscafe@upi',
   upiPayeeName: restaurantConfig.upiPayeeName || restaurantConfig.name,
   whatsappNumber: restaurantConfig.whatsappNumber || '918088433614',
+  autoApproveOrders: false,
 }
 
 export function normalizeWhatsappNumber(raw: string): string {
@@ -60,6 +62,7 @@ export const settingsService = {
           typeof parsed.whatsappNumber === 'string' && parsed.whatsappNumber.trim()
             ? parsed.whatsappNumber.trim()
             : DEFAULT_SETTINGS.whatsappNumber,
+        autoApproveOrders: Boolean(parsed.autoApproveOrders),
         updatedAt: parsed.updatedAt,
       }
     } catch {
@@ -71,6 +74,7 @@ export const settingsService = {
     upiId: string
     upiPayeeName: string
     whatsappNumber: string
+    autoApproveOrders?: boolean
   }): RestaurantPaymentSettings {
     const upiId = input.upiId.trim()
     if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId)) {
@@ -83,10 +87,15 @@ export const settingsService = {
       throw new Error('Please enter a valid WhatsApp mobile number (10 digits or with country code).')
     }
 
+    const existing = settingsService.getSettings()
     const next: RestaurantPaymentSettings = {
       upiId,
       upiPayeeName,
       whatsappNumber,
+      autoApproveOrders:
+        typeof input.autoApproveOrders === 'boolean'
+          ? input.autoApproveOrders
+          : Boolean(existing.autoApproveOrders),
       updatedAt: new Date().toISOString(),
     }
 

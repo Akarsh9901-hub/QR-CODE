@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { format, isToday } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -10,12 +10,15 @@ import {
   ChefHat,
   ClipboardList,
   Clock,
+  Download,
   Edit3,
   ExternalLink,
   IndianRupee,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  MessageCircle,
   Printer,
   QrCode,
   Receipt,
@@ -26,10 +29,18 @@ import {
   Smartphone,
   TrendingUp,
   Utensils,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { restaurantConfig } from '../../config/restaurant'
+import { playOrderChime } from '../../lib/soundAlert'
+import {
+  buildCombinedBillOrder,
+  downloadDailyAnalyticsCsv,
+  groupUnpaidOrdersByTable,
+} from '../../services/tableBillingService'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
 import { formatPaise } from '../../lib/money'
@@ -47,7 +58,16 @@ import MenuEditModal from '../../components/admin/MenuEditModal'
 import TransactionStatsChart from '../../components/admin/TransactionStatsChart'
 import QrManagementSection from '../../components/admin/QrManagementSection'
 
-type Section = 'overview' | 'orders' | 'menu' | 'tables' | 'analytics' | 'billing' | 'reports' | 'settings'
+type Section =
+  | 'overview'
+  | 'orders'
+  | 'table_orders'
+  | 'menu'
+  | 'tables'
+  | 'analytics'
+  | 'billing'
+  | 'reports'
+  | 'settings'
 
 type Props = {
   session: DemoSession
@@ -57,6 +77,7 @@ type Props = {
 const MENU_NAV_ITEMS: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'orders', label: 'Orders', icon: ClipboardList },
+  { id: 'table_orders', label: 'Table-Wise Orders', icon: Layers },
   { id: 'menu', label: 'Menu Management', icon: Utensils },
   { id: 'tables', label: 'QR Code Management', icon: QrCode },
   { id: 'analytics', label: 'Analytics', icon: TrendingUp },
@@ -115,12 +136,32 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
   const [upiIdInput, setUpiIdInput] = useState(settings.upiId)
   const [upiPayeeInput, setUpiPayeeInput] = useState(settings.upiPayeeName)
   const [whatsappInput, setWhatsappInput] = useState(settings.whatsappNumber)
+  const [autoApproveInput, setAutoApproveInput] = useState(Boolean(settings.autoApproveOrders))
+  const [soundEnabled, setSoundEnabled] = useState(true)
+  const knownOrderIdsRef = useRef<Set<string> | null>(null)
 
   useEffect(() => {
     setUpiIdInput(settings.upiId)
     setUpiPayeeInput(settings.upiPayeeName)
     setWhatsappInput(settings.whatsappNumber)
+    setAutoApproveInput(Boolean(settings.autoApproveOrders))
   }, [settings])
+
+  useEffect(() => {
+    const currentIds = new Set(orders.map(o => o.id))
+    if (knownOrderIdsRef.current === null) {
+      knownOrderIdsRef.current = currentIds
+      return
+    }
+    const hasNewOrder = orders.some(
+      o => !knownOrderIdsRef.current!.has(o.id) && !['rejected', 'cancelled'].includes(o.status)
+    )
+    knownOrderIdsRef.current = currentIds
+    if (hasNewOrder && soundEnabled) {
+      playOrderChime()
+      toast('New order received!', { icon: '🔔' })
+    }
+  }, [orders, soundEnabled])
 
   const selectedOrder = useMemo(
     () => orders.find(order => order.id === selectedOrderId) || null,
@@ -163,6 +204,28 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     () => orders.filter(o => o.status === 'pending_approval'),
     [orders]
   )
+
+  const tableOrderGroups = useMemo(() => groupUnpaidOrdersByTable(orders), [orders])
+
+  const topSellingDishes = useMemo(() => {
+    const map = new Map<string, { name: string; qty: number; revenuePaise: number }>()
+    for (const order of orders) {
+      if (['rejected', 'cancelled'].includes(order.status)) continue
+      for (const line of order.items) {
+        const existing = map.get(line.menuItemId) || {
+          name: line.name,
+          qty: 0,
+          revenuePaise: 0,
+        }
+        existing.qty += line.quantity
+        existing.revenuePaise += line.lineTotalPaise
+        map.set(line.menuItemId, existing)
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 10)
+  }, [orders])
 
   const paymentAnalytics = useMemo(() => {
     const verifiedOrders = orders
@@ -930,6 +993,206 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
 
           {section === 'tables' && <QrManagementSection orders={orders} />}
 
+          {section === 'table_orders' && (
+            <div className="admin-panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Table-Wise Orders &amp; Combined Billing</h2>
+                  <span className="panel-note">
+                    All open/unpaid orders from the same table are grouped together into one running
+                    table bill
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={() => setSoundEnabled(prev => !prev)}
+                >
+                  {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                  {soundEnabled ? 'Sound On' : 'Muted'}
+                </button>
+              </div>
+
+              {tableOrderGroups.length === 0 ? (
+                <p className="empty-admin-note">
+                  No open table orders right now. When guests order from a table, their orders and
+                  combined running bill will appear here.
+                </p>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+                    gap: '16px',
+                  }}
+                >
+                  {tableOrderGroups.map(group => {
+                    const combinedOrder = buildCombinedBillOrder(group)
+                    const handleVerifyTable = (method: 'upi' | 'cash') => {
+                      for (const ord of group.orders) {
+                        verifyOrderPayment(ord.id, session.displayName, method)
+                      }
+                      toast.success(
+                        `Table ${group.tableNumber}: Verified ${group.orders.length} order(s) via ${
+                          method === 'cash' ? 'Cash (Counter)' : 'UPI'
+                        }`
+                      )
+                    }
+
+                    return (
+                      <article
+                        key={group.tableKey}
+                        style={{
+                          borderRadius: '14px',
+                          border: '1px solid rgba(23, 60, 48, 0.2)',
+                          background: '#FAF6ED',
+                          padding: '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '12px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <div>
+                            <strong style={{ fontSize: '16px', color: '#173C30' }}>
+                              {group.tableNumber === 'Walk-in'
+                                ? 'Walk-in'
+                                : `Table ${group.tableNumber}`}
+                            </strong>
+                            <div style={{ fontSize: '12px', color: '#625849' }}>
+                              {group.orders.length} {group.orders.length === 1 ? 'order' : 'orders'}
+                              {group.customerName ? ` · ${group.customerName}` : ''}
+                              {group.customerPhone ? ` (${group.customerPhone})` : ''}
+                            </div>
+                          </div>
+                          <strong style={{ fontSize: '17px', color: '#173C30' }}>
+                            {formatPaise(group.totalPaise)}
+                          </strong>
+                        </div>
+
+                        {group.hasPendingVerification && (
+                          <div
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: '8px',
+                              background: 'rgba(182, 150, 88, 0.2)',
+                              color: '#8a6621',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {group.pendingMethod === 'cash'
+                              ? 'Cash at Counter Pending Confirmation'
+                              : 'UPI Payment Pending Verification'}
+                          </div>
+                        )}
+
+                        <div
+                          style={{
+                            borderTop: '1px dashed #d4c8ae',
+                            borderBottom: '1px dashed #d4c8ae',
+                            padding: '10px 0',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                          }}
+                        >
+                          {group.orders.map(ord => (
+                            <div
+                              key={ord.id}
+                              onClick={() => setSelectedOrderId(ord.id)}
+                              style={{
+                                cursor: 'pointer',
+                                padding: '6px 8px',
+                                borderRadius: '8px',
+                                background: '#fff',
+                                border: '1px solid rgba(23, 60, 48, 0.1)',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  fontSize: '12px',
+                                  marginBottom: '4px',
+                                }}
+                              >
+                                <span style={{ fontWeight: 700 }}>
+                                  {ord.orderReference} · {format(new Date(ord.createdAt), 'h:mm a')}
+                                </span>
+                                <StatusBadge status={ord.status} />
+                              </div>
+                              <div style={{ fontSize: '12.5px', color: '#302B25' }}>
+                                {ord.items.map(i => `${i.quantity}× ${i.name}`).join(', ')}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          <button
+                            type="button"
+                            className="btn-secondary btn-sm"
+                            onClick={() => setBillOrder(combinedOrder)}
+                          >
+                            <Receipt size={13} /> Combined POS Bill &amp; QR
+                          </button>
+
+                          {group.customerPhone && (
+                            <a
+                              href={`https://wa.me/91${group.customerPhone}?text=${encodeURIComponent(
+                                `*${restaurantConfig.name} — Combined Table Bill*\n` +
+                                  `Table: *${group.tableNumber}* (${group.orders.length} orders)\n` +
+                                  `Guest: ${group.customerName || 'Guest'}\n` +
+                                  `------------------------------\n` +
+                                  group.combinedItems
+                                    .map(i => `${i.quantity} × ${i.name} — ${formatPaise(i.lineTotalPaise)}`)
+                                    .join('\n') +
+                                  `\n------------------------------\n` +
+                                  `*Total Payable: ${formatPaise(group.totalPaise)}*\n` +
+                                  `UPI ID: ${settings.upiId}\n\n` +
+                                  `Thank you for dining with us!`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-secondary btn-sm"
+                            >
+                              <MessageCircle size={13} /> WhatsApp Table Bill
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            onClick={() => handleVerifyTable('upi')}
+                          >
+                            Verify All UPI
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-primary btn-sm"
+                            style={{ background: '#8a6621', borderColor: '#8a6621' }}
+                            onClick={() => handleVerifyTable('cash')}
+                          >
+                            Verify All Cash
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {section === 'analytics' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div className="admin-panel">
@@ -940,6 +1203,17 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                       Live breakdown of verified money received via UPI / QR vs. Cash at Counter
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    disabled={paymentAnalytics.dailyRows.length === 0}
+                    onClick={() => {
+                      downloadDailyAnalyticsCsv(paymentAnalytics.dailyRows)
+                      toast.success('Exported daily earnings CSV')
+                    }}
+                  >
+                    <Download size={14} /> Export CSV
+                  </button>
                 </div>
 
                 <div className="kpi-grid">
@@ -1034,6 +1308,40 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
               <div className="admin-panel">
                 <div className="panel-header">
                   <div>
+                    <h2>Top-Selling Dishes</h2>
+                    <span className="panel-note">Most ordered dishes across active &amp; completed orders</span>
+                  </div>
+                </div>
+
+                {topSellingDishes.length === 0 ? (
+                  <p className="empty-admin-note">No dish sales recorded yet.</p>
+                ) : (
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Dish</th>
+                          <th>Qty Sold</th>
+                          <th>Revenue</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {topSellingDishes.map(dish => (
+                          <tr key={dish.name}>
+                            <td className="order-ref-cell">{dish.name}</td>
+                            <td>{dish.qty}</td>
+                            <td className="order-total-cell">{formatPaise(dish.revenuePaise)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
                     <h2>Verified Payment Log</h2>
                     <span className="panel-note">Recent UPI / QR and Cash settlements</span>
                   </div>
@@ -1108,15 +1416,67 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
           )}
 
           {section === 'billing' && (
-            <div className="admin-panel">
-              <div className="panel-header">
-                <div>
-                  <h2>Billing &amp; Printable Receipts</h2>
-                  <span className="panel-note">
-                    Online payments are not connected in demo mode.
-                  </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+              {tableOrderGroups.length > 0 && (
+                <div className="admin-panel">
+                  <div className="panel-header">
+                    <div>
+                      <h2>Table-Wise Combined Bills</h2>
+                      <span className="panel-note">
+                        Combined running bills across multiple orders from the same table
+                      </span>
+                    </div>
+                  </div>
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Table</th>
+                          <th>Orders</th>
+                          <th>Items</th>
+                          <th>Combined Total</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tableOrderGroups.map(group => (
+                          <tr key={group.tableKey}>
+                            <td className="order-ref-cell">
+                              {group.tableNumber === 'Walk-in'
+                                ? 'Walk-in'
+                                : `Table ${group.tableNumber}`}
+                            </td>
+                            <td>{group.orders.length}</td>
+                            <td>
+                              {group.combinedItems
+                                .map(i => `${i.quantity}× ${i.name}`)
+                                .join(', ')}
+                            </td>
+                            <td className="order-total-cell">{formatPaise(group.totalPaise)}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="btn-primary btn-sm"
+                                onClick={() => setBillOrder(buildCombinedBillOrder(group))}
+                              >
+                                <Printer size={13} /> Combined Bill &amp; QR
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              <div className="admin-panel">
+                <div className="panel-header">
+                  <div>
+                    <h2>Billing &amp; Printable Receipts</h2>
+                    <span className="panel-note">Open a printable POS receipt per order</span>
+                  </div>
+                </div>
               {orders.length === 0 ? (
                 <p className="panel-empty">No orders yet.</p>
               ) : (
@@ -1159,6 +1519,7 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                   </table>
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -1252,6 +1613,7 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                           upiId: upiIdInput,
                           upiPayeeName: upiPayeeInput,
                           whatsappNumber: whatsappInput,
+                          autoApproveOrders: autoApproveInput,
                         })
                         toast.success('UPI & WhatsApp settings saved')
                       } catch (error) {
@@ -1314,6 +1676,24 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                           fontSize: '14px',
                         }}
                       />
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={autoApproveInput}
+                        onChange={e => setAutoApproveInput(e.target.checked)}
+                      />
+                      <span>Auto-Approve Orders (send directly to Kitchen Display)</span>
                     </label>
 
                     <button type="submit" className="btn-primary" style={{ alignSelf: 'flex-start' }}>
