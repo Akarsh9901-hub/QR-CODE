@@ -212,15 +212,6 @@ export default function OrderPreparingScreen({
                       <a href={upiUri} className="preparing-upi-link">
                         Open UPI App
                       </a>
-                      {onSubmitPayment && (
-                        <button
-                          type="button"
-                          className="preparing-paid-btn"
-                          onClick={() => onSubmitPayment(order.id, 'upi')}
-                        >
-                          I Have Paid (UPI)
-                        </button>
-                      )}
                     </div>
                   </div>
                 </div>
