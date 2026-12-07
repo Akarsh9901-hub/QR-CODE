@@ -1089,14 +1089,36 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                     table bill
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={() => setSoundEnabled(prev => !prev)}
-                >
-                  {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                  {soundEnabled ? 'Sound On' : 'Muted'}
-                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  {stats.pendingApprovals > 0 && (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={() => {
+                        const pending = orders.filter(o => o.status === 'pending_approval')
+                        for (const ord of pending) {
+                          transitionOrderStatus(
+                            ord.id,
+                            'approved',
+                            session.displayName,
+                            'Batch approved by owner; sent to kitchen.'
+                          )
+                        }
+                        toast.success(`Approved ${pending.length} pending order(s) & sent to Kitchen!`)
+                      }}
+                    >
+                      Approve All ({stats.pendingApprovals})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => setSoundEnabled(prev => !prev)}
+                  >
+                    {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                    {soundEnabled ? 'Sound On' : 'Muted'}
+                  </button>
+                </div>
               </div>
 
               {tableOrderGroups.length === 0 ? (
@@ -1114,6 +1136,20 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                 >
                   {tableOrderGroups.map(group => {
                     const combinedOrder = buildCombinedBillOrder(group)
+                    const pendingOrders = group.orders.filter(o => o.status === 'pending_approval')
+                    const handleApproveTable = () => {
+                      for (const ord of pendingOrders) {
+                        transitionOrderStatus(
+                          ord.id,
+                          'approved',
+                          session.displayName,
+                          'Approved all table orders; sent to kitchen.'
+                        )
+                      }
+                      toast.success(
+                        `Table ${group.tableNumber}: Approved ${pendingOrders.length} order(s) & sent to Kitchen!`
+                      )
+                    }
                     const handleVerifyTable = (method: 'upi' | 'cash') => {
                       for (const ord of group.orders) {
                         verifyOrderPayment(ord.id, session.displayName, method)
@@ -1224,6 +1260,15 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                         </div>
 
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          {pendingOrders.length > 0 && (
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              onClick={handleApproveTable}
+                            >
+                              Approve All ({pendingOrders.length})
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn-secondary btn-sm"
