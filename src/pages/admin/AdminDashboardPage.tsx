@@ -43,6 +43,7 @@ import {
 } from '../../services/tableBillingService'
 import { buildUpiPaymentUri } from '../../services/settingsService'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useServiceRequestStore } from '../../store/serviceRequestStore'
 import { formatPaise } from '../../lib/money'
 import { isSupabaseConfigured } from '../../lib/supabase'
 import type { UpdateMenuItemInput } from '../../services/menuService'
@@ -133,6 +134,13 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
   } = useMenuStore()
 
   const { settings, saveSettings } = useSettingsStore()
+  const serviceRequests = useServiceRequestStore(state => state.requests)
+  const resolveServiceRequest = useServiceRequestStore(state => state.resolveRequest)
+  const openServiceRequests = useMemo(
+    () => serviceRequests.filter(r => r.status === 'open'),
+    [serviceRequests]
+  )
+  const knownRequestIdsRef = useRef<Set<string> | null>(null)
   const [upiIdInput, setUpiIdInput] = useState(settings.upiId)
   const [upiPayeeInput, setUpiPayeeInput] = useState(settings.upiPayeeName)
   const [whatsappInput, setWhatsappInput] = useState(settings.whatsappNumber)
@@ -162,6 +170,26 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
       toast('New order received!', { icon: '🔔' })
     }
   }, [orders, soundEnabled])
+
+  useEffect(() => {
+    const openIds = new Set(openServiceRequests.map(r => r.id))
+    if (knownRequestIdsRef.current === null) {
+      knownRequestIdsRef.current = openIds
+      return
+    }
+    const newReq = openServiceRequests.find(r => !knownRequestIdsRef.current!.has(r.id))
+    knownRequestIdsRef.current = openIds
+    if (newReq && soundEnabled) {
+      playOrderChime()
+      const label =
+        newReq.type === 'water'
+          ? 'needs Water'
+          : newReq.type === 'bill'
+            ? 'requested Bill'
+            : 'called Waiter'
+      toast(`Table ${newReq.tableNumber} ${label}!`, { icon: '🛎️' })
+    }
+  }, [openServiceRequests, soundEnabled])
 
   const selectedOrder = useMemo(
     () => orders.find(order => order.id === selectedOrderId) || null,
@@ -608,6 +636,64 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
         </header>
 
         <div className="admin-content">
+          {openServiceRequests.length > 0 && (
+            <div
+              className="admin-panel"
+              style={{
+                marginBottom: '16px',
+                borderColor: 'rgba(182, 150, 88, 0.55)',
+                background: '#FAF6ED',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                }}
+              >
+                <strong style={{ fontSize: '14px', color: '#173C30' }}>
+                  🛎️ Active Table Requests ({openServiceRequests.length})
+                </strong>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {openServiceRequests.map(req => (
+                    <div
+                      key={req.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '6px 10px',
+                        borderRadius: '999px',
+                        background: '#fff',
+                        border: '1px solid rgba(23, 60, 48, 0.2)',
+                        fontSize: '12.5px',
+                      }}
+                    >
+                      <strong>Table {req.tableNumber}</strong>
+                      <span>
+                        {req.type === 'water'
+                          ? 'Need Water'
+                          : req.type === 'bill'
+                            ? 'Bring Bill'
+                            : 'Call Waiter'}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => resolveServiceRequest(req.id)}
+                      >
+                        Done ✓
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {section === 'overview' && (
             <>
               {/* Row 1: 3-Column Hero Summary Cards (1 Forest Green + 2 White) */}

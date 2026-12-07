@@ -1,15 +1,20 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { useDemoAuth } from './hooks/useDemoAuth'
+import { useStaffAuth } from './hooks/useStaffAuth'
 import { fetchCloudState, subscribeCloudState } from './lib/cloudSync'
 import { isSupabaseConfigured } from './lib/supabase'
 import type { Order, RestaurantTable } from './types/ordering'
 import type { RestaurantPaymentSettings } from './services/settingsService'
+import type { ServiceRequest } from './services/serviceRequestService'
 import { ORDER_SYNC_CHANNEL, useOrderStore } from './store/orderStore'
 import { MENU_SYNC_CHANNEL, useMenuStore } from './store/menuStore'
 import { TABLE_SYNC_CHANNEL, useTableStore } from './store/tableStore'
 import { SETTINGS_SYNC_CHANNEL, useSettingsStore } from './store/settingsStore'
+import {
+  SERVICE_REQUEST_SYNC_CHANNEL,
+  useServiceRequestStore,
+} from './store/serviceRequestStore'
 import CustomerMenuPage from './pages/customer/CustomerMenuPage'
 import InvoicePage from './pages/customer/InvoicePage'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
@@ -17,11 +22,56 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import KitchenDisplayPage from './pages/kitchen/KitchenDisplayPage'
 
 function AdminRoute() {
-  const { session, signInDemo, signOutDemo } = useDemoAuth()
-  if (!session) {
-    return <AdminLoginPage onLogin={signInDemo} />
+  const { session, loading, signInDemo, signInWithPassword, signOut } = useStaffAuth()
+  if (loading) {
+    return (
+      <div className="demo-login-page">
+        <div className="demo-login-card" style={{ textAlign: 'center' }}>
+          <p>Checking staff session…</p>
+        </div>
+      </div>
+    )
   }
-  return <AdminDashboardPage session={session} onSignOut={signOutDemo} />
+  if (!session) {
+    return (
+      <AdminLoginPage
+        title="Owner Dashboard"
+        subtitle="Sign in to manage orders, approvals, menu & billing."
+        onDemoLogin={signInDemo}
+        onCloudLogin={signInWithPassword}
+      />
+    )
+  }
+  if (session.role === 'kitchen') {
+    return <Navigate to="/kitchen" replace />
+  }
+  return <AdminDashboardPage session={session} onSignOut={() => void signOut()} />
+}
+
+function KitchenRoute() {
+  const { session, loading, signInDemo, signInWithPassword } = useStaffAuth()
+  if (isSupabaseConfigured) {
+    if (loading) {
+      return (
+        <div className="demo-login-page">
+          <div className="demo-login-card" style={{ textAlign: 'center' }}>
+            <p>Checking kitchen session…</p>
+          </div>
+        </div>
+      )
+    }
+    if (!session) {
+      return (
+        <AdminLoginPage
+          title="Kitchen Display"
+          subtitle="Sign in with your Kitchen or Owner account to view incoming orders."
+          onDemoLogin={signInDemo}
+          onCloudLogin={signInWithPassword}
+        />
+      )
+    }
+  }
+  return <KitchenDisplayPage />
 }
 
 export default function App() {
@@ -32,6 +82,10 @@ export default function App() {
   const hydrateTablesFromCloud = useTableStore(state => state.hydrateFromCloud)
   const refreshSettings = useSettingsStore(state => state.refreshSettings)
   const hydrateSettingsFromCloud = useSettingsStore(state => state.hydrateFromCloud)
+  const refreshServiceRequests = useServiceRequestStore(state => state.refreshRequests)
+  const hydrateServiceRequestsFromCloud = useServiceRequestStore(
+    state => state.hydrateFromCloud
+  )
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -55,6 +109,9 @@ export default function App() {
       if (event.key === 'dhrutis_restaurant_settings_v1' || event.key === null) {
         refreshSettings()
       }
+      if (event.key === 'dhrutis_service_requests_v1' || event.key === null) {
+        refreshServiceRequests()
+      }
     }
 
     const handleVisibilityOrFocus = () => {
@@ -63,6 +120,7 @@ export default function App() {
         refreshMenu()
         refreshTables()
         refreshSettings()
+        refreshServiceRequests()
       }
     }
 
@@ -70,6 +128,7 @@ export default function App() {
     let menuChannel: BroadcastChannel | null = null
     let tableChannel: BroadcastChannel | null = null
     let settingsChannel: BroadcastChannel | null = null
+    let serviceRequestChannel: BroadcastChannel | null = null
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         orderChannel = new BroadcastChannel(ORDER_SYNC_CHANNEL)
@@ -80,12 +139,15 @@ export default function App() {
         tableChannel.onmessage = () => refreshTables()
         settingsChannel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL)
         settingsChannel.onmessage = () => refreshSettings()
+        serviceRequestChannel = new BroadcastChannel(SERVICE_REQUEST_SYNC_CHANNEL)
+        serviceRequestChannel.onmessage = () => refreshServiceRequests()
       }
     } catch {
       orderChannel = null
       menuChannel = null
       tableChannel = null
       settingsChannel = null
+      serviceRequestChannel = null
     }
 
     window.addEventListener('storage', handleStorage)
@@ -103,11 +165,17 @@ export default function App() {
       void fetchCloudState<RestaurantPaymentSettings>('settings').then(data => {
         if (data) hydrateSettingsFromCloud(data)
       })
+      void fetchCloudState<ServiceRequest[]>('service_requests').then(data => {
+        if (data) hydrateServiceRequestsFromCloud(data)
+      })
 
       unsubscribeCloud = subscribeCloudState((key, payload) => {
         if (key === 'orders') hydrateOrdersFromCloud(payload as Order[])
         if (key === 'tables') hydrateTablesFromCloud(payload as RestaurantTable[])
         if (key === 'settings') hydrateSettingsFromCloud(payload as RestaurantPaymentSettings)
+        if (key === 'service_requests') {
+          hydrateServiceRequestsFromCloud(payload as ServiceRequest[])
+        }
       })
     }
 
@@ -119,6 +187,7 @@ export default function App() {
       menuChannel?.close()
       tableChannel?.close()
       settingsChannel?.close()
+      serviceRequestChannel?.close()
       unsubscribeCloud()
     }
   }, [
@@ -126,9 +195,11 @@ export default function App() {
     refreshMenu,
     refreshTables,
     refreshSettings,
+    refreshServiceRequests,
     hydrateOrdersFromCloud,
     hydrateTablesFromCloud,
     hydrateSettingsFromCloud,
+    hydrateServiceRequestsFromCloud,
   ])
 
   return (
@@ -148,7 +219,7 @@ export default function App() {
         <Route path="/" element={<CustomerMenuPage />} />
         <Route path="/bill/:orderId" element={<InvoicePage />} />
         <Route path="/admin" element={<AdminRoute />} />
-        <Route path="/kitchen" element={<KitchenDisplayPage />} />
+        <Route path="/kitchen" element={<KitchenRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

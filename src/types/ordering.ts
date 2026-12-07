@@ -96,6 +96,7 @@ export type DemoRole = 'owner' | 'kitchen'
 export type DemoSession = {
   role: DemoRole
   displayName: string
+  email?: string
   signedInAt: string
-  isDemoOnly: true
+  isDemoOnly: boolean
 }

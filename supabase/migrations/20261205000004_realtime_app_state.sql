@@ -16,20 +16,20 @@ DROP POLICY IF EXISTS "Allow public read sync state" ON public.dhrutis_sync_stat
 CREATE POLICY "Allow public read sync state"
 ON public.dhrutis_sync_state
 FOR SELECT
-USING (key IN ('orders', 'tables', 'settings'));
+USING (key IN ('orders', 'tables', 'settings', 'service_requests'));
 
 DROP POLICY IF EXISTS "Allow public insert sync state" ON public.dhrutis_sync_state;
 CREATE POLICY "Allow public insert sync state"
 ON public.dhrutis_sync_state
 FOR INSERT
-WITH CHECK (key IN ('orders', 'tables', 'settings'));
+WITH CHECK (key IN ('orders', 'tables', 'settings', 'service_requests'));
 
 DROP POLICY IF EXISTS "Allow public update sync state" ON public.dhrutis_sync_state;
 CREATE POLICY "Allow public update sync state"
 ON public.dhrutis_sync_state
 FOR UPDATE
-USING (key IN ('orders', 'tables', 'settings'))
-WITH CHECK (key IN ('orders', 'tables', 'settings'));
+USING (key IN ('orders', 'tables', 'settings', 'service_requests'))
+WITH CHECK (key IN ('orders', 'tables', 'settings', 'service_requests'));
 
 DO $$
 BEGIN

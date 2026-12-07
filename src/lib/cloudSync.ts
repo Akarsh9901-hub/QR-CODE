@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabase } from './supabase'
 
-export type SyncKey = 'orders' | 'tables' | 'settings'
+export type SyncKey = 'orders' | 'tables' | 'settings' | 'service_requests'
 
 type SyncRow = {
   key: SyncKey

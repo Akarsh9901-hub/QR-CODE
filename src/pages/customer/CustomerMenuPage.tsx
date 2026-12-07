@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUp,
+  BellRing,
   Clock3,
+  Droplets,
   MessageCircle,
   Phone,
   Receipt,
@@ -25,6 +27,7 @@ import {
 import { useOrderStore } from '../../store/orderStore'
 import { useGuestCheckInStore } from '../../store/guestCheckInStore'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useServiceRequestStore } from '../../store/serviceRequestStore'
 import { useTableParam } from '../../hooks/useTableParam'
 import type { MenuItem } from '../../types'
 import Header from '../../components/Header'
@@ -138,6 +141,17 @@ export default function CustomerMenuPage() {
   } = useGuestCheckInStore()
 
   const settings = useSettingsStore(state => state.settings)
+  const sendServiceRequest = useServiceRequestStore(state => state.sendRequest)
+
+  const handleServicePing = (type: 'waiter' | 'water' | 'bill', label: string) => {
+    if (!isTableValid || !effectiveTableNumber) return
+    sendServiceRequest({
+      tableNumber: effectiveTableNumber,
+      customerName: guestCheckIn?.name,
+      type,
+    })
+    toast.success(`${label} request sent for Table ${effectiveTableNumber}!`)
+  }
 
   useEffect(() => {
     initForTable(effectiveTableNumber)
@@ -414,6 +428,52 @@ export default function CustomerMenuPage() {
             search={search}
             onSearchChange={setSearch}
           />
+
+          {isTableValid && (
+            <div className="tracker-band" style={{ paddingTop: '10px', paddingBottom: 0 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '10px 12px',
+                  borderRadius: '12px',
+                  background: '#191713',
+                  border: '1px solid rgba(198, 161, 91, 0.25)',
+                }}
+              >
+                <span style={{ fontSize: '12px', color: 'var(--gold)', fontWeight: 600 }}>
+                  Table {effectiveTableNumber} Service:
+                </span>
+                <button
+                  type="button"
+                  className="filter-pill"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                  onClick={() => handleServicePing('waiter', 'Call Waiter')}
+                >
+                  <BellRing size={13} aria-hidden="true" /> Call Waiter
+                </button>
+                <button
+                  type="button"
+                  className="filter-pill"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                  onClick={() => handleServicePing('water', 'Need Water')}
+                >
+                  <Droplets size={13} aria-hidden="true" /> Need Water
+                </button>
+                <button
+                  type="button"
+                  className="filter-pill"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                  onClick={() => handleServicePing('bill', 'Bring Bill')}
+                >
+                  <Receipt size={13} aria-hidden="true" /> Bring Bill
+                </button>
+              </div>
+            </div>
+          )}
 
       {tableValidation.status !== 'valid' && (
         <div className="tracker-band">
