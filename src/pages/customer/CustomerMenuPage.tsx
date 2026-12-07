@@ -155,15 +155,52 @@ export default function CustomerMenuPage() {
   const cartCount = selectCartCount(lines)
   const subtotalPaise = selectCartSubtotalPaise(lines)
 
+  const tableOpenOrders = useMemo(() => {
+    if (!isTableValid) return []
+    return orders
+      .filter(
+        order =>
+          (order.tableId === effectiveTableId || order.tableNumber === effectiveTableNumber) &&
+          !['rejected', 'cancelled', 'completed'].includes(order.status) &&
+          order.paymentStatus !== 'verified'
+      )
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+  }, [orders, isTableValid, effectiveTableId, effectiveTableNumber])
+
   const activeOrder = useMemo(() => {
-    if (!isTableValid || !activeCustomerOrderId) return null
+    if (!isTableValid) return null
+    if (tableOpenOrders.length > 0) {
+      return tableOpenOrders[tableOpenOrders.length - 1]
+    }
+    if (!activeCustomerOrderId) return null
     const found = orders.find(order => order.id === activeCustomerOrderId)
     if (!found) return null
     if (found.tableId !== effectiveTableId && found.tableNumber !== effectiveTableNumber) {
       return null
     }
     return found
-  }, [orders, activeCustomerOrderId, isTableValid, effectiveTableId, effectiveTableNumber])
+  }, [tableOpenOrders, orders, activeCustomerOrderId, isTableValid, effectiveTableId, effectiveTableNumber])
+
+  useEffect(() => {
+    if (!isTableValid || !effectiveTableId || !effectiveTableNumber || guestCheckIn) return
+    const orderWithGuest = tableOpenOrders.find(o => o.customerName && o.customerPhone)
+    if (orderWithGuest?.customerName && orderWithGuest?.customerPhone) {
+      completeCheckIn({
+        tableId: effectiveTableId,
+        tableNumber: effectiveTableNumber,
+        name: orderWithGuest.customerName,
+        phone: orderWithGuest.customerPhone,
+        checkedInAt: orderWithGuest.createdAt,
+      })
+    }
+  }, [
+    isTableValid,
+    effectiveTableId,
+    effectiveTableNumber,
+    guestCheckIn,
+    tableOpenOrders,
+    completeCheckIn,
+  ])
 
   const countsByCategory = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -188,100 +225,7 @@ export default function CustomerMenuPage() {
 
       const desc = getItemDescription(item).toLowerCase()
       const catName = categoryNameById.get(item.category) || ''
-      if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
-    return (
-      <div className="app-shell">
-        <GuestCheckInGate
-          tableId={effectiveTableId}
-          tableNumber={effectiveTableNumber}
-          onComplete={checkIn => {
-            completeCheckIn(checkIn)
-            toast.success(`Welcome, ${checkIn.name}! Table ${checkIn.tableNumber} unlocked.`)
-          }}
-        />
-      </div>
-    )
-  }
-
-  const isPreparingView = Boolean(
-    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
-  )
-
-  const mobileBottomNav =
-    isTableValid && guestCheckIn ? (
-      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${!isPreparingView && !cartOpen ? 'is-active' : ''}`}
-          onClick={() => {
-            setCartOpen(false)
-            setShowPreparingScreen(false)
-            setTimeout(() => {
-              const el = document.getElementById('explore-menu')
-              if (el) el.scrollIntoView({ behavior: 'smooth' })
-            }, 50)
-          }}
-        >
-          <UtensilsCrossed size={18} aria-hidden="true" />
-          <span>Menu</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${isPreparingView && !cartOpen ? 'is-active' : ''}`}
-          onClick={() => {
-            setCartOpen(false)
-            if (activeOrder) {
-              setShowPreparingScreen(true)
-            } else {
-              toast('No active order yet — add dishes from the menu!')
-            }
-          }}
-        >
-          <Receipt size={18} aria-hidden="true" />
-          <span>Orders</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${cartOpen ? 'is-active' : ''}`}
-          onClick={() => setCartOpen(true)}
-        >
-          <span className="mobile-bottom-nav-icon-wrap">
-            <ShoppingBag size={18} aria-hidden="true" />
-            {cartCount > 0 && <b className="mobile-bottom-nav-badge">{cartCount}</b>}
-          </span>
-          <span>Cart</span>
-        </button>
-      </nav>
-    ) : null
-
-  if (
-    isTableValid &&
-    guestCheckIn &&
-    activeOrder &&
-    showPreparingScreen
-  ) {
-    return (
-      <div className="app-shell">
-        <OrderPreparingScreen
-          order={activeOrder}
-          onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={(orderId, method) => {
-            submitCustomerPayment(orderId, undefined, method)
-            toast.success(
-              method === 'cash'
-                ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
-                : 'UPI payment submitted! Waiting for owner verification.'
-            )
-          }}
-        />
-        {mobileBottomNav}
-      </div>
-    )
-  }
-
-  return (
+      return (
         item.name.toLowerCase().includes(query) ||
         desc.includes(query) ||
         catName.includes(query)
@@ -375,7 +319,7 @@ export default function CustomerMenuPage() {
       )}`
     : null
 
-  if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
+  if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn && tableOpenOrders.length === 0) {
     return (
       <div className="app-shell">
         <GuestCheckInGate
@@ -391,11 +335,11 @@ export default function CustomerMenuPage() {
   }
 
   const isPreparingView = Boolean(
-    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
+    isTableValid && activeOrder && showPreparingScreen
   )
 
   const mobileBottomNav =
-    isTableValid && guestCheckIn ? (
+    isTableValid ? (
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <button
           type="button"
@@ -443,19 +387,17 @@ export default function CustomerMenuPage() {
       </nav>
     ) : null
 
-  if (
-    isTableValid &&
-    guestCheckIn &&
-    activeOrder &&
-    showPreparingScreen
-  ) {
-    return (
-      <div className="app-shell">
+  return (
+    <div className="app-shell">
+      {isPreparingView && activeOrder ? (
         <OrderPreparingScreen
           order={activeOrder}
+          tableOrders={tableOpenOrders}
           onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={(orderId, method) => {
-            submitCustomerPayment(orderId, undefined, method)
+          onSubmitPayment={(orderIds, method) => {
+            for (const id of orderIds) {
+              submitCustomerPayment(id, undefined, method)
+            }
             toast.success(
               method === 'cash'
                 ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
@@ -463,20 +405,15 @@ export default function CustomerMenuPage() {
             )
           }}
         />
-        {mobileBottomNav}
-      </div>
-    )
-  }
-
-  return (
-    <div className="app-shell">
-      <Header
-        tableNumber={effectiveTableNumber}
-        cartCount={cartCount}
-        onCartClick={() => setCartOpen(true)}
-        search={search}
-        onSearchChange={setSearch}
-      />
+      ) : (
+        <>
+          <Header
+            tableNumber={effectiveTableNumber}
+            cartCount={cartCount}
+            onCartClick={() => setCartOpen(true)}
+            search={search}
+            onSearchChange={setSearch}
+          />
 
       {tableValidation.status !== 'valid' && (
         <div className="tracker-band">
@@ -601,100 +538,7 @@ export default function CustomerMenuPage() {
           discoveryCategories.map(({ category, items }, index) => {
             const isSelectiveIvory = index % 4 === 2
             const variant = CATEGORY_VARIANT[category.id] || 'photographic'
-            if (isTableValid && effectiveTableId && effectiveTableNumber && !guestCheckIn) {
-    return (
-      <div className="app-shell">
-        <GuestCheckInGate
-          tableId={effectiveTableId}
-          tableNumber={effectiveTableNumber}
-          onComplete={checkIn => {
-            completeCheckIn(checkIn)
-            toast.success(`Welcome, ${checkIn.name}! Table ${checkIn.tableNumber} unlocked.`)
-          }}
-        />
-      </div>
-    )
-  }
-
-  const isPreparingView = Boolean(
-    isTableValid && guestCheckIn && activeOrder && showPreparingScreen
-  )
-
-  const mobileBottomNav =
-    isTableValid && guestCheckIn ? (
-      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${!isPreparingView && !cartOpen ? 'is-active' : ''}`}
-          onClick={() => {
-            setCartOpen(false)
-            setShowPreparingScreen(false)
-            setTimeout(() => {
-              const el = document.getElementById('explore-menu')
-              if (el) el.scrollIntoView({ behavior: 'smooth' })
-            }, 50)
-          }}
-        >
-          <UtensilsCrossed size={18} aria-hidden="true" />
-          <span>Menu</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${isPreparingView && !cartOpen ? 'is-active' : ''}`}
-          onClick={() => {
-            setCartOpen(false)
-            if (activeOrder) {
-              setShowPreparingScreen(true)
-            } else {
-              toast('No active order yet — add dishes from the menu!')
-            }
-          }}
-        >
-          <Receipt size={18} aria-hidden="true" />
-          <span>Orders</span>
-        </button>
-
-        <button
-          type="button"
-          className={`mobile-bottom-nav-btn ${cartOpen ? 'is-active' : ''}`}
-          onClick={() => setCartOpen(true)}
-        >
-          <span className="mobile-bottom-nav-icon-wrap">
-            <ShoppingBag size={18} aria-hidden="true" />
-            {cartCount > 0 && <b className="mobile-bottom-nav-badge">{cartCount}</b>}
-          </span>
-          <span>Cart</span>
-        </button>
-      </nav>
-    ) : null
-
-  if (
-    isTableValid &&
-    guestCheckIn &&
-    activeOrder &&
-    showPreparingScreen
-  ) {
-    return (
-      <div className="app-shell">
-        <OrderPreparingScreen
-          order={activeOrder}
-          onBrowseMenu={() => setShowPreparingScreen(false)}
-          onSubmitPayment={(orderId, method) => {
-            submitCustomerPayment(orderId, undefined, method)
-            toast.success(
-              method === 'cash'
-                ? 'Please pay cash directly at the counter. Waiting for owner confirmation.'
-                : 'UPI payment submitted! Waiting for owner verification.'
-            )
-          }}
-        />
-        {mobileBottomNav}
-      </div>
-    )
-  }
-
-  return (
+            return (
               <section
                 key={category.id}
                 className={
@@ -851,6 +695,8 @@ export default function CustomerMenuPage() {
           <b>{cartCount}</b>
           <span className="floating-cart-total">{formatPaise(subtotalPaise)}</span>
         </button>
+      )}
+        </>
       )}
 
       <DishDetailModal

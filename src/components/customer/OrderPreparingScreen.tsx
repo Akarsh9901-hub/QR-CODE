@@ -21,8 +21,9 @@ import StatusBadge from '../shared/StatusBadge'
 
 type Props = {
   order: Order
+  tableOrders?: Order[]
   onBrowseMenu: () => void
-  onSubmitPayment?: (orderId: string, method: PaymentMethod) => void
+  onSubmitPayment?: (orderIds: string[], method: PaymentMethod) => void
 }
 
 const PROGRESS_STEPS: Array<{ key: OrderStatus; label: string }> = [
@@ -77,22 +78,42 @@ function getActiveStepIndex(status: OrderStatus): number {
 
 export default function OrderPreparingScreen({
   order,
+  tableOrders,
   onBrowseMenu,
   onSubmitPayment,
 }: Props) {
   const [selectedStars, setSelectedStars] = useState(5)
   const settings = useSettingsStore(state => state.settings)
+
+  const ordersToShow = tableOrders && tableOrders.length > 0 ? tableOrders : [order]
+  const combinedTotalPaise = ordersToShow.reduce((sum, o) => sum + o.bill.totalPaise, 0)
+  const combinedItemCount = ordersToShow.reduce(
+    (sum, o) => sum + o.items.reduce((s, item) => s + item.quantity, 0),
+    0
+  )
+  const anyServed = ordersToShow.some(o => o.status === 'served')
+  const anyPendingVerification = ordersToShow.some(
+    o => o.paymentStatus === 'pending_verification'
+  )
+  const pendingCash = ordersToShow.some(
+    o => o.paymentStatus === 'pending_verification' && o.paymentMethod === 'cash'
+  )
+
   const heading = STATUS_HEADINGS[order.status]
   const activeStep = getActiveStepIndex(order.status)
   const isTerminated = order.status === 'rejected' || order.status === 'cancelled'
   const isPaymentVerified = order.paymentStatus === 'verified' || order.status === 'completed'
-  const showBillAndPayment = order.status === 'served' && !isPaymentVerified
+  const showBillAndPayment = (order.status === 'served' || anyServed) && !isPaymentVerified
 
   const upiUri = buildUpiPaymentUri({
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
-    amountPaise: order.bill.totalPaise,
-    note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
+    amountPaise: combinedTotalPaise,
+    note: `${
+      ordersToShow.length > 1
+        ? `Table ${order.tableNumber || ''} (${ordersToShow.length} orders)`
+        : `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`
+    }`,
   })
 
   return (
@@ -153,25 +174,74 @@ export default function OrderPreparingScreen({
 
         <div className="preparing-summary">
           <div className="preparing-summary-head">
-            <span>Order Summary</span>
-            <span>{order.items.reduce((sum, item) => sum + item.quantity, 0)} items</span>
+            <span>
+              {ordersToShow.length > 1
+                ? `Table Bill (${ordersToShow.length} orders)`
+                : 'Order Summary'}
+            </span>
+            <span>{combinedItemCount} items</span>
           </div>
-          <ul className="preparing-items">
-            {order.items.map(item => (
-              <li key={item.id}>
-                <span>
-                  {item.quantity} × {item.name}
-                  {item.instructions && (
-                    <small className="preparing-item-note">Note: {item.instructions}</small>
-                  )}
-                </span>
-                <strong>{formatPaise(item.lineTotalPaise)}</strong>
-              </li>
-            ))}
-          </ul>
+
+          {ordersToShow.length > 1 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {ordersToShow.map(ord => (
+                <div
+                  key={ord.id}
+                  style={{
+                    paddingBottom: '8px',
+                    borderBottom: '1px dashed rgba(198, 161, 91, 0.2)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '11.5px',
+                      color: 'var(--gold)',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span>
+                      {ord.orderReference} · {format(new Date(ord.createdAt), 'h:mm a')}
+                    </span>
+                    <StatusBadge status={ord.status} />
+                  </div>
+                  <ul className="preparing-items">
+                    {ord.items.map(item => (
+                      <li key={item.id}>
+                        <span>
+                          {item.quantity} × {item.name}
+                          {item.instructions && (
+                            <small className="preparing-item-note">Note: {item.instructions}</small>
+                          )}
+                        </span>
+                        <strong>{formatPaise(item.lineTotalPaise)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul className="preparing-items">
+              {order.items.map(item => (
+                <li key={item.id}>
+                  <span>
+                    {item.quantity} × {item.name}
+                    {item.instructions && (
+                      <small className="preparing-item-note">Note: {item.instructions}</small>
+                    )}
+                  </span>
+                  <strong>{formatPaise(item.lineTotalPaise)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <div className="preparing-total-row">
-            <span>Estimated Total</span>
-            <strong>{formatPaise(order.bill.totalPaise)}</strong>
+            <span>{ordersToShow.length > 1 ? 'Combined Table Total' : 'Estimated Total'}</span>
+            <strong>{formatPaise(combinedTotalPaise)}</strong>
           </div>
         </div>
 
@@ -181,7 +251,7 @@ export default function OrderPreparingScreen({
               <strong>
                 <QrCode size={15} aria-hidden="true" /> Bill &amp; UPI Payment
               </strong>
-              <span>{formatPaise(order.bill.totalPaise)}</span>
+              <span>{formatPaise(combinedTotalPaise)}</span>
             </div>
 
             {order.billSentAt && order.customerPhone && (
@@ -190,12 +260,12 @@ export default function OrderPreparingScreen({
               </p>
             )}
 
-            {order.paymentStatus === 'pending_verification' ? (
+            {anyPendingVerification ? (
               <div className="preparing-pending-verify" role="status">
                 <CheckCircle2 size={16} aria-hidden="true" />
                 <span>
-                  {order.paymentMethod === 'cash'
-                    ? `Please pay ${formatPaise(order.bill.totalPaise)} in cash directly at the counter. Waiting for owner confirmation…`
+                  {pendingCash
+                    ? `Please pay ${formatPaise(combinedTotalPaise)} in cash directly at the counter. Waiting for owner confirmation…`
                     : `Payment submitted (${order.paymentReference || 'UPI'}). Waiting for owner verification…`}
                 </span>
               </div>
@@ -219,7 +289,12 @@ export default function OrderPreparingScreen({
                   <button
                     type="button"
                     className="preparing-cash-btn"
-                    onClick={() => onSubmitPayment(order.id, 'cash')}
+                    onClick={() =>
+                      onSubmitPayment(
+                        ordersToShow.map(o => o.id),
+                        'cash'
+                      )
+                    }
                     style={{
                       marginTop: '12px',
                       width: '100%',
@@ -238,7 +313,7 @@ export default function OrderPreparingScreen({
                     }}
                   >
                     <Banknote size={15} aria-hidden="true" />
-                    <span>Pay Cash Directly at Counter ({formatPaise(order.bill.totalPaise)})</span>
+                    <span>Pay Cash Directly at Counter ({formatPaise(combinedTotalPaise)})</span>
                   </button>
                 )}
               </>
