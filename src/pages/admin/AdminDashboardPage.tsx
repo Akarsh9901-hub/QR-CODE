@@ -148,6 +148,9 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
   const [gstEnabledInput, setGstEnabledInput] = useState(Boolean(settings.gstEnabled))
   const [gstRateInput, setGstRateInput] = useState(String(settings.gstRatePercent ?? 5))
   const [requireSignedQrInput, setRequireSignedQrInput] = useState(Boolean(settings.requireSignedQr))
+  const [includeAmountInUpiQrInput, setIncludeAmountInUpiQrInput] = useState(
+    Boolean(settings.includeAmountInUpiQr)
+  )
   const [soundEnabled, setSoundEnabled] = useState(true)
   const knownOrderIdsRef = useRef<Set<string> | null>(null)
 
@@ -159,6 +162,7 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     setGstEnabledInput(Boolean(settings.gstEnabled))
     setGstRateInput(String(settings.gstRatePercent ?? 5))
     setRequireSignedQrInput(Boolean(settings.requireSignedQr))
+    setIncludeAmountInUpiQrInput(Boolean(settings.includeAmountInUpiQr))
   }, [settings])
 
   useEffect(() => {
@@ -1143,6 +1147,15 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                   {tableOrderGroups.map(group => {
                     const combinedOrder = buildCombinedBillOrder(group)
                     const pendingOrders = group.orders.filter(o => o.status === 'pending_approval')
+                    const anyBillUnsent = group.orders.some(o => !o.billSentAt)
+                    const handleSendTableBill = () => {
+                      for (const ord of group.orders) {
+                        if (!ord.billSentAt) {
+                          markBillSent(ord.id, session.displayName)
+                        }
+                      }
+                      toast.success(`Bill sent to Table ${group.tableNumber}!`)
+                    }
                     const handleApproveTable = () => {
                       for (const ord of pendingOrders) {
                         transitionOrderStatus(
@@ -1273,6 +1286,15 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                               onClick={handleApproveTable}
                             >
                               Approve All ({pendingOrders.length})
+                            </button>
+                          )}
+                          {anyBillUnsent && (
+                            <button
+                              type="button"
+                              className="btn-primary btn-sm"
+                              onClick={handleSendTableBill}
+                            >
+                              <Receipt size={13} /> Send Bill
                             </button>
                           )}
                           <button
@@ -1754,6 +1776,7 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                           gstEnabled: gstEnabledInput,
                           gstRatePercent: Number(gstRateInput) || 0,
                           requireSignedQr: requireSignedQrInput,
+                          includeAmountInUpiQr: includeAmountInUpiQrInput,
                         })
                         toast.success('UPI & WhatsApp settings saved')
                       } catch (error) {
@@ -1889,6 +1912,24 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                         onChange={e => setRequireSignedQrInput(e.target.checked)}
                       />
                       <span>Require HMAC-Signed Table QRs (Anti-Tamper)</span>
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={includeAmountInUpiQrInput}
+                        onChange={e => setIncludeAmountInUpiQrInput(e.target.checked)}
+                      />
+                      <span>Pre-fill Amount in UPI QR (Merchant UPI only)</span>
                     </label>
 
                     <button type="submit" className="btn-primary" style={{ alignSelf: 'flex-start' }}>

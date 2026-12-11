@@ -23,6 +23,7 @@ type Props = {
   order: Order
   tableOrders?: Order[]
   onBrowseMenu: () => void
+  onRequestBill?: () => void
   onSubmitPayment?: (orderIds: string[], method: PaymentMethod) => void
 }
 
@@ -80,6 +81,7 @@ export default function OrderPreparingScreen({
   order,
   tableOrders,
   onBrowseMenu,
+  onRequestBill,
   onSubmitPayment,
 }: Props) {
   const [selectedStars, setSelectedStars] = useState(5)
@@ -92,6 +94,7 @@ export default function OrderPreparingScreen({
     0
   )
   const anyServed = ordersToShow.some(o => o.status === 'served')
+  const anyBillSent = ordersToShow.some(o => Boolean(o.billSentAt))
   const anyPendingVerification = ordersToShow.some(
     o => o.paymentStatus === 'pending_verification'
   )
@@ -103,12 +106,13 @@ export default function OrderPreparingScreen({
   const activeStep = getActiveStepIndex(order.status)
   const isTerminated = order.status === 'rejected' || order.status === 'cancelled'
   const isPaymentVerified = order.paymentStatus === 'verified' || order.status === 'completed'
-  const showBillAndPayment = (order.status === 'served' || anyServed) && !isPaymentVerified
+  const showBillAndPayment = anyBillSent && !isPaymentVerified
 
   const upiUri = buildUpiPaymentUri({
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
     amountPaise: combinedTotalPaise,
+    includeAmount: Boolean(settings.includeAmountInUpiQr),
     note: `${
       ordersToShow.length > 1
         ? `Table ${order.tableNumber || ''} (${ordersToShow.length} orders)`
@@ -244,6 +248,19 @@ export default function OrderPreparingScreen({
             <strong>{formatPaise(combinedTotalPaise)}</strong>
           </div>
         </div>
+
+        {anyServed && !anyBillSent && !isPaymentVerified && onRequestBill && (
+          <div style={{ marginBottom: '14px' }}>
+            <button
+              type="button"
+              className="preparing-paid-btn"
+              style={{ width: '100%', padding: '12px 16px', fontSize: '13.5px' }}
+              onClick={onRequestBill}
+            >
+              Request Bill from Counter
+            </button>
+          </div>
+        )}
 
         {showBillAndPayment && (
           <div className="preparing-payment-box">

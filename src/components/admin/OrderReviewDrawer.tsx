@@ -431,6 +431,16 @@ export default function OrderReviewDrawer({
 
         {(order.status === 'served' || order.status === 'completed') && (
           <div className="admin-drawer-footer" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {order.status === 'served' && !order.billSentAt && onSendWhatsAppBill && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => onSendWhatsAppBill(order.id)}
+              >
+                <Receipt size={15} /> Send Bill
+              </button>
+            )}
+
             <button
               type="button"
               className="btn-secondary"

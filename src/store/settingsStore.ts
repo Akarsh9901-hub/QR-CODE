@@ -31,6 +31,7 @@ type SettingsState = {
     gstEnabled?: boolean
     gstRatePercent?: number
     requireSignedQr?: boolean
+    includeAmountInUpiQr?: boolean
   }) => RestaurantPaymentSettings
 }
 

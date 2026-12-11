@@ -25,6 +25,7 @@ export default function PrintableBillModal({ order, onClose }: Props) {
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
     amountPaise: order.bill.totalPaise,
+    includeAmount: Boolean(settings.includeAmountInUpiQr),
     note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
   })
 

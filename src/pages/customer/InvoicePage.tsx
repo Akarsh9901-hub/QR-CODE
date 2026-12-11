@@ -42,6 +42,7 @@ export default function InvoicePage() {
     upiId: settings.upiId,
     payeeName: settings.upiPayeeName,
     amountPaise: order.bill.totalPaise,
+    includeAmount: Boolean(settings.includeAmountInUpiQr),
     note: `Order ${order.orderReference}${order.tableNumber ? ` Table ${order.tableNumber}` : ''}`,
   })
 

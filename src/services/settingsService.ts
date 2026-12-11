@@ -10,6 +10,7 @@ export type RestaurantPaymentSettings = {
   gstEnabled?: boolean
   gstRatePercent?: number
   requireSignedQr?: boolean
+  includeAmountInUpiQr?: boolean
   updatedAt?: string
 }
 
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS: RestaurantPaymentSettings = {
   gstEnabled: false,
   gstRatePercent: 5,
   requireSignedQr: false,
+  includeAmountInUpiQr: false,
 }
 
 export function normalizeWhatsappNumber(raw: string): string {
@@ -42,11 +44,13 @@ export function buildUpiPaymentUri(params: {
   payeeName: string
   amountPaise: number
   note: string
+  includeAmount?: boolean
 }): string {
   const amountRupees = (Math.max(0, params.amountPaise) / 100).toFixed(2)
+  const amountPart = params.includeAmount ? `&am=${amountRupees}` : ''
   return `upi://pay?pa=${encodeURIComponent(params.upiId)}&pn=${encodeURIComponent(
     params.payeeName
-  )}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent(params.note)}`
+  )}${amountPart}&cu=INR&tn=${encodeURIComponent(params.note)}`
 }
 
 export const settingsService = {
@@ -75,6 +79,7 @@ export const settingsService = {
             ? parsed.gstRatePercent
             : 5,
         requireSignedQr: Boolean(parsed.requireSignedQr),
+        includeAmountInUpiQr: Boolean(parsed.includeAmountInUpiQr),
         updatedAt: parsed.updatedAt,
       }
     } catch {
@@ -90,6 +95,7 @@ export const settingsService = {
     gstEnabled?: boolean
     gstRatePercent?: number
     requireSignedQr?: boolean
+    includeAmountInUpiQr?: boolean
   }): RestaurantPaymentSettings {
     const upiId = input.upiId.trim()
     if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId)) {
@@ -123,6 +129,10 @@ export const settingsService = {
         typeof input.requireSignedQr === 'boolean'
           ? input.requireSignedQr
           : Boolean(existing.requireSignedQr),
+      includeAmountInUpiQr:
+        typeof input.includeAmountInUpiQr === 'boolean'
+          ? input.includeAmountInUpiQr
+          : Boolean(existing.includeAmountInUpiQr),
       updatedAt: new Date().toISOString(),
     }
 

@@ -436,6 +436,7 @@ export default function CustomerMenuPage() {
           order={activeOrder}
           tableOrders={tableOpenOrders}
           onBrowseMenu={() => setShowPreparingScreen(false)}
+          onRequestBill={() => handleServicePing('bill', 'Bring Bill')}
           onSubmitPayment={(orderIds, method) => {
             for (const id of orderIds) {
               submitCustomerPayment(id, undefined, method)
