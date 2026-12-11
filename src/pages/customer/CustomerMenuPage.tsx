@@ -28,7 +28,8 @@ import { useOrderStore } from '../../store/orderStore'
 import { useGuestCheckInStore } from '../../store/guestCheckInStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useServiceRequestStore } from '../../store/serviceRequestStore'
-import { useTableParam } from '../../hooks/useTableParam'
+import { useTableParam, useTableSignatureParam } from '../../hooks/useTableParam'
+import { verifyTableSignature } from '../../lib/qrSecurity'
 import type { MenuItem } from '../../types'
 import Header from '../../components/Header'
 import CategoryNav from '../../components/CategoryNav'
@@ -62,6 +63,8 @@ const CATEGORY_VARIANT: Record<string, MenuCardVariant> = {
 
 export default function CustomerMenuPage() {
   const tableNumber = useTableParam()
+  const tableSig = useTableSignatureParam()
+  const [sigValid, setSigValid] = useState<boolean>(true)
   const [activeCategory, setActiveCategory] = useState('all')
   const [search, setSearch] = useState('')
   const [popularOnly, setPopularOnly] = useState(false)
@@ -86,11 +89,14 @@ export default function CustomerMenuPage() {
     if (!matched) {
       return { status: 'invalid' as const, table: null, displayCode: tableNumber }
     }
+    if (!sigValid) {
+      return { status: 'invalid' as const, table: null, displayCode: tableNumber }
+    }
     if (!matched.active) {
       return { status: 'inactive' as const, table: matched, displayCode: matched.code }
     }
     return { status: 'valid' as const, table: matched, displayCode: matched.code }
-  }, [tableNumber, tables])
+  }, [tableNumber, tables, sigValid])
 
   const isTableValid = tableValidation.status === 'valid'
   const effectiveTableId = isTableValid ? tableValidation.table.id : null
@@ -141,6 +147,28 @@ export default function CustomerMenuPage() {
   } = useGuestCheckInStore()
 
   const settings = useSettingsStore(state => state.settings)
+
+  useEffect(() => {
+    let active = true
+    if (!tableNumber) {
+      setSigValid(true)
+      return
+    }
+    const mustVerify = Boolean(settings.requireSignedQr) || Boolean(tableSig)
+    if (!mustVerify) {
+      setSigValid(true)
+      return
+    }
+    const padded = /^\d$/.test(tableNumber.trim())
+      ? `0${tableNumber.trim()}`
+      : tableNumber.trim().toUpperCase()
+    void verifyTableSignature(padded, tableSig).then(ok => {
+      if (active) setSigValid(ok)
+    })
+    return () => {
+      active = false
+    }
+  }, [tableNumber, tableSig, settings.requireSignedQr])
   const sendServiceRequest = useServiceRequestStore(state => state.sendRequest)
 
   const handleServicePing = (type: 'waiter' | 'water' | 'bill', label: string) => {

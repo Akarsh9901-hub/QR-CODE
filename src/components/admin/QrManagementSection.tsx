@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react'
 import toast from 'react-hot-toast'
@@ -13,7 +13,9 @@ import {
   QrCode,
   Users,
 } from 'lucide-react'
+import { signTableCode } from '../../lib/qrSecurity'
 import { isLocalOrEmptyBaseUrl, tableService } from '../../services/tableService'
+import { useSettingsStore } from '../../store/settingsStore'
 import { useTableStore } from '../../store/tableStore'
 import type { Order, RestaurantTable } from '../../types/ordering'
 import TableFormModal from './TableFormModal'
@@ -39,6 +41,24 @@ export default function QrManagementSection({ orders }: Props) {
   const [editingTable, setEditingTable] = useState<RestaurantTable | null>(null)
   const [standTables, setStandTables] = useState<RestaurantTable[]>([])
   const [standModalOpen, setStandModalOpen] = useState(false)
+  const settings = useSettingsStore(state => state.settings)
+  const [signaturesByCode, setSignaturesByCode] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    let active = true
+    if (!settings.requireSignedQr) {
+      setSignaturesByCode({})
+      return
+    }
+    void Promise.all(
+      tables.map(async t => [t.code, await signTableCode(t.code)] as const)
+    ).then(entries => {
+      if (active) setSignaturesByCode(Object.fromEntries(entries))
+    })
+    return () => {
+      active = false
+    }
+  }, [tables, settings.requireSignedQr])
 
   const isPreviewMode = isLocalOrEmptyBaseUrl(productionBaseUrl)
 
@@ -198,7 +218,11 @@ export default function QrManagementSection({ orders }: Props) {
 
       <div className="qr-cards-grid">
         {filteredTables.map(table => {
-          const qrUrl = tableService.buildTableQrUrl(table.code, productionBaseUrl)
+          const qrUrl = tableService.buildTableQrUrl(
+            table.code,
+            productionBaseUrl,
+            settings.requireSignedQr ? signaturesByCode[table.code] : undefined
+          )
           const activeOrderCount = orders.filter(
             o =>
               (o.tableId === table.id || o.tableNumber === table.code) &&

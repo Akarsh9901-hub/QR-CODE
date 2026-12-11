@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { format } from 'date-fns'
 import { ExternalLink, FileDown, Printer } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { restaurantConfig } from '../../config/restaurant'
 import { downloadInvoicePdf } from '../../lib/invoicePdf'
 import { formatPaise } from '../../lib/money'
@@ -12,19 +12,24 @@ import { useSettingsStore } from '../../store/settingsStore'
 
 export default function InvoicePage() {
   const { orderId } = useParams<{ orderId: string }>()
+  const [searchParams] = useSearchParams()
+  const viewToken = searchParams.get('token')?.trim() || ''
   const orders = useOrderStore(state => state.orders)
   const settings = useSettingsStore(state => state.settings)
   const qrRef = useRef<HTMLDivElement | null>(null)
 
   const order = orders.find(o => o.id === orderId || o.orderReference === orderId) || null
+  const tokenRejected = Boolean(order?.viewToken && order.viewToken !== viewToken)
 
-  if (!order) {
+  if (!order || tokenRejected) {
     return (
       <div className="invoice-public-shell">
         <div className="printable-receipt" style={{ maxWidth: '420px', margin: '0 auto', textAlign: 'center' }}>
           <h2>{restaurantConfig.name}</h2>
           <p style={{ marginTop: '12px', color: '#5c5346' }}>
-            Invoice not found or still syncing. Please wait a moment and refresh.
+            {tokenRejected
+              ? 'Invalid or missing receipt access token.'
+              : 'Invoice not found or still syncing. Please wait a moment and refresh.'}
           </p>
         </div>
       </div>

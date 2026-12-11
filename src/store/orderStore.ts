@@ -50,7 +50,13 @@ type OrderState = {
   submitCustomerOrder: (input: CreateOrderInput) => Order
   editPendingOrder: (
     orderId: string,
-    items: Array<{ menuItemId: string; quantity: number; instructions?: string }>,
+    items: Array<{
+      menuItemId: string
+      name?: string
+      unitPricePaise?: number
+      quantity: number
+      instructions?: string
+    }>,
     discountPaise: number
   ) => Order
   transitionOrderStatus: (

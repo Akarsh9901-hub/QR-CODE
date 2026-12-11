@@ -7,6 +7,9 @@ export type RestaurantPaymentSettings = {
   upiPayeeName: string
   whatsappNumber: string
   autoApproveOrders?: boolean
+  gstEnabled?: boolean
+  gstRatePercent?: number
+  requireSignedQr?: boolean
   updatedAt?: string
 }
 
@@ -15,6 +18,9 @@ const DEFAULT_SETTINGS: RestaurantPaymentSettings = {
   upiPayeeName: restaurantConfig.upiPayeeName || restaurantConfig.name,
   whatsappNumber: restaurantConfig.whatsappNumber || '918088433614',
   autoApproveOrders: false,
+  gstEnabled: false,
+  gstRatePercent: 5,
+  requireSignedQr: false,
 }
 
 export function normalizeWhatsappNumber(raw: string): string {
@@ -63,6 +69,12 @@ export const settingsService = {
             ? parsed.whatsappNumber.trim()
             : DEFAULT_SETTINGS.whatsappNumber,
         autoApproveOrders: Boolean(parsed.autoApproveOrders),
+        gstEnabled: Boolean(parsed.gstEnabled),
+        gstRatePercent:
+          typeof parsed.gstRatePercent === 'number' && parsed.gstRatePercent >= 0
+            ? parsed.gstRatePercent
+            : 5,
+        requireSignedQr: Boolean(parsed.requireSignedQr),
         updatedAt: parsed.updatedAt,
       }
     } catch {
@@ -75,6 +87,9 @@ export const settingsService = {
     upiPayeeName: string
     whatsappNumber: string
     autoApproveOrders?: boolean
+    gstEnabled?: boolean
+    gstRatePercent?: number
+    requireSignedQr?: boolean
   }): RestaurantPaymentSettings {
     const upiId = input.upiId.trim()
     if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(upiId)) {
@@ -96,6 +111,18 @@ export const settingsService = {
         typeof input.autoApproveOrders === 'boolean'
           ? input.autoApproveOrders
           : Boolean(existing.autoApproveOrders),
+      gstEnabled:
+        typeof input.gstEnabled === 'boolean'
+          ? input.gstEnabled
+          : Boolean(existing.gstEnabled),
+      gstRatePercent:
+        typeof input.gstRatePercent === 'number' && Number.isFinite(input.gstRatePercent)
+          ? Math.min(28, Math.max(0, input.gstRatePercent))
+          : existing.gstRatePercent ?? 5,
+      requireSignedQr:
+        typeof input.requireSignedQr === 'boolean'
+          ? input.requireSignedQr
+          : Boolean(existing.requireSignedQr),
       updatedAt: new Date().toISOString(),
     }
 

@@ -59,6 +59,7 @@ export type PaymentMethod = 'upi' | 'cash' | 'card'
 export type Order = {
   id: string
   orderReference: string
+  viewToken?: string
   restaurantId: string
   tableId?: string | null
   tableNumber: string | null

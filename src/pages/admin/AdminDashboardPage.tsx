@@ -145,6 +145,9 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
   const [upiPayeeInput, setUpiPayeeInput] = useState(settings.upiPayeeName)
   const [whatsappInput, setWhatsappInput] = useState(settings.whatsappNumber)
   const [autoApproveInput, setAutoApproveInput] = useState(Boolean(settings.autoApproveOrders))
+  const [gstEnabledInput, setGstEnabledInput] = useState(Boolean(settings.gstEnabled))
+  const [gstRateInput, setGstRateInput] = useState(String(settings.gstRatePercent ?? 5))
+  const [requireSignedQrInput, setRequireSignedQrInput] = useState(Boolean(settings.requireSignedQr))
   const [soundEnabled, setSoundEnabled] = useState(true)
   const knownOrderIdsRef = useRef<Set<string> | null>(null)
 
@@ -153,6 +156,9 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
     setUpiPayeeInput(settings.upiPayeeName)
     setWhatsappInput(settings.whatsappNumber)
     setAutoApproveInput(Boolean(settings.autoApproveOrders))
+    setGstEnabledInput(Boolean(settings.gstEnabled))
+    setGstRateInput(String(settings.gstRatePercent ?? 5))
+    setRequireSignedQrInput(Boolean(settings.requireSignedQr))
   }, [settings])
 
   useEffect(() => {
@@ -1745,6 +1751,9 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                           upiPayeeName: upiPayeeInput,
                           whatsappNumber: whatsappInput,
                           autoApproveOrders: autoApproveInput,
+                          gstEnabled: gstEnabledInput,
+                          gstRatePercent: Number(gstRateInput) || 0,
+                          requireSignedQr: requireSignedQrInput,
                         })
                         toast.success('UPI & WhatsApp settings saved')
                       } catch (error) {
@@ -1825,6 +1834,61 @@ export default function AdminDashboardPage({ session, onSignOut }: Props) {
                         onChange={e => setAutoApproveInput(e.target.checked)}
                       />
                       <span>Auto-Approve Orders (send directly to Kitchen Display)</span>
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={gstEnabledInput}
+                        onChange={e => setGstEnabledInput(e.target.checked)}
+                      />
+                      <span>Enable GST on Bills</span>
+                      {gstEnabledInput && (
+                        <input
+                          type="number"
+                          min="0"
+                          max="28"
+                          step="0.5"
+                          value={gstRateInput}
+                          onChange={e => setGstRateInput(e.target.value)}
+                          aria-label="GST percentage"
+                          style={{
+                            width: '64px',
+                            padding: '4px 6px',
+                            borderRadius: '6px',
+                            border: '1px solid rgba(23, 60, 48, 0.25)',
+                            fontSize: '13px',
+                          }}
+                        />
+                      )}
+                      {gstEnabledInput && <span>%</span>}
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={requireSignedQrInput}
+                        onChange={e => setRequireSignedQrInput(e.target.checked)}
+                      />
+                      <span>Require HMAC-Signed Table QRs (Anti-Tamper)</span>
                     </label>
 
                     <button type="submit" className="btn-primary" style={{ alignSelf: 'flex-start' }}>

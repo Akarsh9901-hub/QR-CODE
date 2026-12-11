@@ -13,7 +13,13 @@ type Props = {
   onClose: () => void
   onSaveEdits: (
     orderId: string,
-    items: Array<{ menuItemId: string; quantity: number; instructions?: string }>,
+    items: Array<{
+      menuItemId: string
+      name?: string
+      unitPricePaise?: number
+      quantity: number
+      instructions?: string
+    }>,
     discountPaise: number
   ) => void
   onApprove: (orderId: string) => void
@@ -41,6 +47,9 @@ export default function OrderReviewDrawer({
   const [discountInr, setDiscountInr] = useState('0')
   const [rejectReason, setRejectReason] = useState('')
   const [showRejectBox, setShowRejectBox] = useState(false)
+  const [customItemName, setCustomItemName] = useState('')
+  const [customItemPrice, setCustomItemPrice] = useState('')
+  const [customItemQty, setCustomItemQty] = useState('1')
   const settings = useSettingsStore(state => state.settings)
 
   useEffect(() => {
@@ -64,6 +73,33 @@ export default function OrderReviewDrawer({
   if (!order) return null
 
   const isPending = order.status === 'pending_approval'
+  const isEditable =
+    order.paymentStatus !== 'verified' &&
+    !['completed', 'rejected', 'cancelled'].includes(order.status)
+
+  const handleAddCustomItem = () => {
+    const trimmed = customItemName.trim()
+    const priceNum = Number(customItemPrice)
+    const qtyNum = Math.max(1, Math.floor(Number(customItemQty) || 1))
+    if (!trimmed || !Number.isFinite(priceNum) || priceNum < 0) return
+    const unitPricePaise = inrToPaise(priceNum)
+    const customId = `custom-${Date.now()}`
+    setDraftItems(prev => [
+      ...prev,
+      {
+        id: customId,
+        menuItemId: customId,
+        name: trimmed,
+        unitPricePaise,
+        quantity: qtyNum,
+        lineTotalPaise: unitPricePaise * qtyNum,
+        isVeg: true,
+      },
+    ])
+    setCustomItemName('')
+    setCustomItemPrice('')
+    setCustomItemQty('1')
+  }
 
   const updateQty = (menuItemId: string, delta: number) => {
     setDraftItems(current =>
@@ -89,6 +125,8 @@ export default function OrderReviewDrawer({
       order.id,
       draftItems.map(item => ({
         menuItemId: item.menuItemId,
+        name: item.name,
+        unitPricePaise: item.unitPricePaise,
         quantity: item.quantity,
         instructions: item.instructions,
       })),
@@ -102,6 +140,8 @@ export default function OrderReviewDrawer({
       order.id,
       draftItems.map(item => ({
         menuItemId: item.menuItemId,
+        name: item.name,
+        unitPricePaise: item.unitPricePaise,
         quantity: item.quantity,
         instructions: item.instructions,
       })),
@@ -189,7 +229,7 @@ export default function OrderReviewDrawer({
                 </div>
 
                 <div className="admin-item-actions">
-                  {isPending ? (
+                  {isEditable ? (
                     <div className="mini-quantity">
                       <button
                         type="button"
@@ -213,7 +253,7 @@ export default function OrderReviewDrawer({
 
                   <strong className="admin-line-price">{formatPaise(item.lineTotalPaise)}</strong>
 
-                  {isPending && draftItems.length > 1 && (
+                  {isEditable && draftItems.length > 1 && (
                     <button
                       type="button"
                       className="remove-line-button"
@@ -228,18 +268,76 @@ export default function OrderReviewDrawer({
             ))}
           </div>
 
-          {isPending && (
-            <div className="admin-discount-box">
-              <label htmlFor="discount-input">Discount (₹)</label>
-              <input
-                id="discount-input"
-                type="number"
-                min={0}
-                step={1}
-                value={discountInr}
-                onChange={e => setDiscountInr(e.target.value)}
-              />
-            </div>
+          {isEditable && (
+            <>
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '10px',
+                  borderRadius: '10px',
+                  border: '1px dashed rgba(23, 60, 48, 0.25)',
+                  background: '#FAF6ED',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 78px 60px auto',
+                  gap: '6px',
+                  alignItems: 'center',
+                }}
+              >
+                <input
+                  type="text"
+                  value={customItemName}
+                  onChange={e => setCustomItemName(e.target.value)}
+                  placeholder="Custom item (e.g. Packaging)"
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #d4c8ae', fontSize: '12.5px' }}
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={customItemPrice}
+                  onChange={e => setCustomItemPrice(e.target.value)}
+                  placeholder="₹ Price"
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #d4c8ae', fontSize: '12.5px' }}
+                />
+                <input
+                  type="number"
+                  min="1"
+                  value={customItemQty}
+                  onChange={e => setCustomItemQty(e.target.value)}
+                  placeholder="Qty"
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #d4c8ae', fontSize: '12.5px' }}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={handleAddCustomItem}
+                >
+                  + Add
+                </button>
+              </div>
+
+              <div className="admin-discount-box">
+                <label htmlFor="discount-input">Discount (₹)</label>
+                <input
+                  id="discount-input"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={discountInr}
+                  onChange={e => setDiscountInr(e.target.value)}
+                />
+              </div>
+
+              {!isPending && (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  style={{ marginTop: '8px' }}
+                  onClick={handleSaveOnly}
+                >
+                  Save Bill Edits
+                </button>
+              )}
+            </>
           )}
 
           <div className="bill-summary">
@@ -366,7 +464,9 @@ export default function OrderReviewDrawer({
                         `\n------------------------------\n` +
                         `*Total Payable: ${formatPaise(order.bill.totalPaise)}*\n` +
                         `UPI ID: ${settings.upiId}\n\n` +
-                        `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}\n\n` +
+                        `View Invoice & Scan QR to Pay:\n${window.location.origin}/bill/${order.id}${
+                          order.viewToken ? `?token=${encodeURIComponent(order.viewToken)}` : ''
+                        }\n\n` +
                         `Thank you for dining with us!`
                 )}`}
                 target="_blank"

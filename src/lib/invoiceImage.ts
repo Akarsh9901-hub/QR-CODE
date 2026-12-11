@@ -185,3 +185,13 @@ export async function downloadInvoicePng(
   link.href = canvas.toDataURL('image/png')
   link.click()
 }
+
+
+export async function shareOrDownloadInvoicePng(
+  order: Order,
+  settings: RestaurantPaymentSettings,
+  qrSvgElement?: SVGSVGElement | null
+): Promise<'shared' | 'downloaded'> {
+  await downloadInvoicePng(order, settings, qrSvgElement)
+  return 'downloaded'
+}

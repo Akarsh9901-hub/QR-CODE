@@ -193,13 +193,14 @@ export const tableService = {
     return trimmed
   },
 
-  buildTableQrUrl(tableCode: string, configuredBaseUrl: string): string {
+  buildTableQrUrl(tableCode: string, configuredBaseUrl: string, signature?: string): string {
     const base = configuredBaseUrl.trim().replace(/\/+$/, '')
     const effectiveBase =
       base ||
       (typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://menu.dhrutiscafe.com')
-    return `${effectiveBase}/?table=${encodeURIComponent(tableCode)}`
+    const sigParam = signature ? `&sig=${encodeURIComponent(signature)}` : ''
+    return `${effectiveBase}/?table=${encodeURIComponent(tableCode)}${sigParam}`
   },
 }

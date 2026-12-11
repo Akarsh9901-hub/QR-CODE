@@ -25,7 +25,13 @@ export interface OrderRepository {
   createOrder(input: CreateOrderInput): Order
   updateOrderItemsAndDiscount(
     orderId: string,
-    items: Array<{ menuItemId: string; quantity: number; instructions?: string }>,
+    items: Array<{
+      menuItemId: string
+      name?: string
+      unitPricePaise?: number
+      quantity: number
+      instructions?: string
+    }>,
     discountPaise: number,
     actorName?: string
   ): Order
@@ -162,15 +168,20 @@ export const orderService: OrderRepository = {
       }
     })
 
-    const bill = billingService.calculateBill(orderItems, 0, 0)
+    const currentSettings = settingsService.getSettings()
+    const gstRateBps = currentSettings.gstEnabled
+      ? Math.round((currentSettings.gstRatePercent ?? 5) * 100)
+      : 0
+    const bill = billingService.calculateBill(orderItems, 0, gstRateBps)
     const now = new Date().toISOString()
 
-    const autoApprove = Boolean(settingsService.getSettings().autoApproveOrders)
+    const autoApprove = Boolean(currentSettings.autoApproveOrders)
     const initialStatus: OrderStatus = autoApprove ? 'approved' : 'pending_approval'
 
     const newOrder: Order = {
       id: generateId(),
       orderReference: generateOrderReference(),
+      viewToken: generateId().replace(/-/g, ''),
       restaurantId: restaurantConfig.id,
       tableId: resolvedTableId,
       tableNumber: resolvedTableNumber,
@@ -206,7 +217,13 @@ export const orderService: OrderRepository = {
 
   updateOrderItemsAndDiscount(
     orderId: string,
-    items: Array<{ menuItemId: string; quantity: number; instructions?: string }>,
+    items: Array<{
+      menuItemId: string
+      name?: string
+      unitPricePaise?: number
+      quantity: number
+      instructions?: string
+    }>,
     discountPaise: number,
     actorName = 'Owner (Demo)'
   ): Order {
@@ -215,8 +232,11 @@ export const orderService: OrderRepository = {
     if (index === -1) throw new Error('Order not found.')
 
     const current = orders[index]
-    if (current.status !== 'pending_approval') {
-      throw new Error('Only orders pending approval can be edited.')
+    if (
+      current.paymentStatus === 'verified' ||
+      ['completed', 'rejected', 'cancelled'].includes(current.status)
+    ) {
+      throw new Error('Completed or paid orders cannot be edited.')
     }
     if (items.length === 0) {
       throw new Error('An order must have at least one item. Reject the order instead.')
@@ -228,13 +248,15 @@ export const orderService: OrderRepository = {
       const existingLine = current.items.find(i => i.menuItemId === entry.menuItemId)
       const unitPricePaise = menuItem
         ? inrToPaise(menuItem.price)
-        : existingLine?.unitPricePaise || 0
+        : typeof entry.unitPricePaise === 'number' && entry.unitPricePaise >= 0
+          ? Math.round(entry.unitPricePaise)
+          : existingLine?.unitPricePaise || 0
       const quantity = Math.max(1, Math.floor(entry.quantity))
 
       return {
         id: existingLine?.id || generateId(),
         menuItemId: entry.menuItemId,
-        name: menuItem?.name || existingLine?.name || 'Item',
+        name: menuItem?.name || entry.name?.trim() || existingLine?.name || 'Custom Item',
         unitPricePaise,
         quantity,
         lineTotalPaise: calculateLineTotalPaise(unitPricePaise, quantity),
@@ -243,7 +265,11 @@ export const orderService: OrderRepository = {
       }
     })
 
-    const bill = billingService.calculateBill(updatedItems, discountPaise, current.bill.gstRateBps)
+    const currentSettings = settingsService.getSettings()
+    const gstRateBps = currentSettings.gstEnabled
+      ? Math.round((currentSettings.gstRatePercent ?? 5) * 100)
+      : current.bill.gstRateBps
+    const bill = billingService.calculateBill(updatedItems, discountPaise, gstRateBps)
     const now = new Date().toISOString()
 
     const updatedOrder: Order = {

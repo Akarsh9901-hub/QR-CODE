@@ -28,6 +28,9 @@ type SettingsState = {
     upiPayeeName: string
     whatsappNumber: string
     autoApproveOrders?: boolean
+    gstEnabled?: boolean
+    gstRatePercent?: number
+    requireSignedQr?: boolean
   }) => RestaurantPaymentSettings
 }
 
